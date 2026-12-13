@@ -2,11 +2,11 @@
 
 An AI personal executive assistant that turns your explicitly defined goals into a realistic daily schedule, adapts it when life changes, and learns from end-of-day reflection.
 
-Today it is a walking skeleton: a private Telegram bot that echoes your messages, stores them with an audit trail, and sends a nightly ping. It runs on Render with a Postgres database.
+Today it is a walking skeleton: a private Telegram bot that echoes your messages, stores them with an audit trail, and sends a nightly ping. It runs on Railway with a Postgres database.
 
 ## Set up the bot and deploy (one time)
 
-You'll enter each secret only in Telegram and in Render's dashboard. Never paste them into chat, issues or the repository.
+You'll enter each secret only in Telegram and in Railway's dashboard. Never paste them into chat, issues or the repository.
 
 ### 1. Create the bot with BotFather
 
@@ -29,35 +29,80 @@ Do this before step 5: `getUpdates` stops working once a webhook is registered.
 
 Run `openssl rand -hex 32` in a terminal. The output is `TELEGRAM_WEBHOOK_SECRET`. Telegram allows only letters, digits, `_` and `-`, which hex output satisfies.
 
-### 4. Deploy the Blueprint on Render
+### 4. Create the Railway project
 
-1. In the [Render Dashboard](https://dashboard.render.com), choose **New > Blueprint**.
-2. Connect GitHub if asked, and pick `pnav1023/Virtual-EA`. Render reads `render.yaml` and lists three resources: `virtual-ea-web` (web service), `virtual-ea-nightly-ping` (cron job) and `virtual-ea-db` (Postgres).
-3. Render asks for each secret. Enter:
-   - for `virtual-ea-web`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USER_ID` and `TELEGRAM_WEBHOOK_SECRET`;
-   - for `virtual-ea-nightly-ping`: `TELEGRAM_BOT_TOKEN` and `TELEGRAM_ALLOWED_USER_ID` (the same values again).
-4. Choose **Deploy Blueprint**. The first deploy creates the database, runs the migrations and starts the web service. All three resources are on paid plans, which you'll see before confirming.
+The project is described in [`.railway/railway.ts`](.railway/railway.ts): the `web` service, the `nightly-ping` cron job and a Postgres database. The Railway CLI creates them from that file. A Hobby plan is enough.
 
-To change a secret later, open the service in the dashboard, go to **Environment**, edit the value and save. Render redeploys the service.
+1. Install the Railway CLI, version 5.42.1 or newer (`brew install railway` or `npm i -g @railway/cli`; `railway upgrade` updates it), then run `railway login`.
+2. Let Railway read the repository: open [the Railway GitHub app](https://github.com/apps/railway-app/installations/new), choose your account, then **Only select repositories** > `pnav1023/Virtual-EA`. Skip this if Railway already has access.
+3. In a clone of the repository, on `main`, run:
 
-### 5. Register the webhook
+   ```bash
+   npm install
+   railway init --name virtual-ea
+   ```
 
-1. In the dashboard, open `virtual-ea-web` and wait until the deploy is **Live**.
-2. Open the **Shell** tab and run:
+   This creates an empty project and links the folder to it. Don't create the project with **Deploy from GitHub repo** in the dashboard: that adds a service the config doesn't know about, and the next step would delete it.
+
+### 5. Add the secrets as shared variables
+
+1. Run `railway open` to open the project in the dashboard.
+2. Go to **Project Settings > Shared Variables**, choose the `production` environment, and add `TELEGRAM_BOT_TOKEN`, `TELEGRAM_ALLOWED_USER_ID` and `TELEGRAM_WEBHOOK_SECRET` with the values from steps 1 to 3.
+3. If a banner shows staged changes, choose **Deploy**.
+
+Both services read these through references, so you enter each value once. To change one later, edit it here and deploy the staged change; Railway redeploys the services that use it.
+
+### 6. Create the services, database and cron job
+
+```bash
+railway config plan
+```
+
+It lists what it will create: service `web`, service `nightly-ping` and database `postgres`, and nothing to change or destroy. Then run:
+
+```bash
+railway config apply
+```
+
+and confirm. Railway creates the Postgres database and passes its `DATABASE_URL` to both services, then builds both from `main`:
+
+- `web` runs `npm run migrate` before each deploy and only goes live once `/health` answers.
+- `nightly-ping` runs `npm run nightly-ping` on the cron schedule `*/15 * * * *` (every 15 minutes; Railway cron schedules are in UTC). You'll see the schedule under the service's **Settings > Cron Schedule**.
+
+Later pushes to `main` deploy both services once CI passes. Changes to `.railway/railway.ts` take effect only when you run `railway config apply` again, and the file wins over dashboard edits to the settings it declares.
+
+### 7. Give the web service a public domain and register the webhook
+
+1. Generate a Railway domain, then redeploy so the running service sees it as `RAILWAY_PUBLIC_DOMAIN`:
+
+   ```bash
+   railway domain --service web
+   railway redeploy --service web --yes
+   ```
+
+   The first command prints the domain, for example `web-production-1234.up.railway.app`.
+
+2. Once the redeploy is **Active** in the dashboard, open a shell inside the service (the first time, the CLI asks to register an SSH key):
+
+   ```bash
+   railway ssh --service web
+   ```
+
+   and run:
 
    ```bash
    npm run telegram:set-webhook
    ```
 
-   It uses the token and secret already set on the service and the service's public URL (`RENDER_EXTERNAL_URL`), so you don't type any secret. It prints the registered URL, which should end in `/telegram/webhook`, and `"lastError": null`.
+   It uses the token, secret and domain already set on the service, so you don't type any secret. It prints the registered URL, which should end in `/telegram/webhook`, and `"lastError": null`.
 
-Run it again if you change the bot token or the webhook secret.
+Run it again if you change the bot token, the webhook secret or the domain.
 
-### 6. Check it works
+### 8. Check it works
 
 - Send the bot `hello`. It replies `Echo: hello`.
-- Open `https://<your-service>.onrender.com/health`. It shows `{"status":"ok"}`.
-- After 21:00 New York time the bot sends `Nightly ping: the assistant is running.` once. To change the time or timezone, edit `NIGHTLY_PING_TIME` (HH:MM, 24-hour) and `USER_TIMEZONE` (an IANA name such as `America/New_York`) on **both** services.
+- Open `https://<your-domain>/health`. It shows `{"status":"ok"}`.
+- After 21:00 New York time the bot sends `Nightly ping: the assistant is running.` once. `railway cron list --service nightly-ping` shows recent runs. To change the time or timezone, edit `NIGHTLY_PING_TIME` (HH:MM, 24-hour) and `USER_TIMEZONE` (an IANA name such as `America/New_York`) in `.railway/railway.ts` and run `railway config apply`.
 
 Messages from anyone else get no reply and aren't stored.
 
@@ -65,7 +110,7 @@ Messages from anyone else get no reply and aren't stored.
 
 | Variable                   | Used by   | Notes                                                         |
 | -------------------------- | --------- | ------------------------------------------------------------- |
-| `DATABASE_URL`             | web, cron | Set by Render from the database                               |
+| `DATABASE_URL`             | web, cron | Set by Railway from the Postgres database                     |
 | `TELEGRAM_BOT_TOKEN`       | web, cron | Secret, from BotFather                                        |
 | `TELEGRAM_ALLOWED_USER_ID` | web, cron | Secret, your numeric Telegram user ID                         |
 | `TELEGRAM_WEBHOOK_SECRET`  | web       | Secret, sent by Telegram in `X-Telegram-Bot-Api-Secret-Token` |

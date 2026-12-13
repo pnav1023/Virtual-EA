@@ -1,15 +1,16 @@
-// Registers this service's webhook with Telegram. Run it in the Render Shell of
-// the web service, where the bot token, the webhook secret and
-// RENDER_EXTERNAL_URL are already set: `npm run telegram:set-webhook`.
-// Pass a base URL as the first argument to override RENDER_EXTERNAL_URL.
+// Registers this service's webhook with Telegram. Run it inside the Railway web
+// service (`railway ssh`), where the bot token, the webhook secret and
+// RAILWAY_PUBLIC_DOMAIN are already set: `npm run telegram:set-webhook`.
+// Pass a base URL as the first argument to override RAILWAY_PUBLIC_DOMAIN.
 import { loadConfig } from "./config.js";
 import { createTelegramAdmin } from "./packages/messaging/admin.js";
 
 const config = loadConfig();
-const baseUrl = process.argv[2] ?? process.env.RENDER_EXTERNAL_URL;
+const domain = process.env.RAILWAY_PUBLIC_DOMAIN;
+const baseUrl = process.argv[2] ?? (domain ? `https://${domain}` : undefined);
 if (!baseUrl?.startsWith("https://")) {
   throw new Error(
-    "Need an https base URL: set RENDER_EXTERNAL_URL or pass one as an argument"
+    "Need an https base URL: set RAILWAY_PUBLIC_DOMAIN or pass one as an argument"
   );
 }
 
