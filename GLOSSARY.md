@@ -65,7 +65,7 @@ Another **Activity template** of the same **Goal**, which can stand in for the p
 _Avoid_: substitute goal
 
 **Protected block**:
-Sleep or a meal: planned every day inside its window and never shorter than its **Minimum**.
+Sleep or a meal: planned every day, inside its window if it has one, and never shorter than its **Minimum**.
 _Avoid_: routine, constraint
 
 **Minimum**:
@@ -74,6 +74,19 @@ _Avoid_: constraint, boundary
 
 **Week**:
 Monday to Sunday in his timezone. Days run midnight to midnight.
+
+**Transition**:
+The gap left between **Plan blocks**, and between a block and a **Fixed commitment**.
+_Avoid_: buffer
+
+**Day plan**:
+The schedule for one day, made of a chain of **Revisions**. A night's Sleep belongs to the day whose evening it starts, and the next day's plan carries it in.
+
+**Elapsed**:
+A **Plan block** that has started. It is never moved, shortened or removed; what really happened is its **Outcome**.
+
+**Missed**:
+An **Elapsed** block that didn't happen. It is planned once more later the same day only if it fits; otherwise it is a **Shortfall**.
 
 **Week plan**:
 The schedule for one **Week**, made of a chain of **Revisions**.

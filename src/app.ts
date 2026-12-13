@@ -10,11 +10,18 @@ export type AppDeps = {
   telegram: TelegramClient;
   config: Config;
   logger?: FastifyServerOptions["logger"];
+  now?: () => Date;
 };
 
 const SECRET_HEADER = "x-telegram-bot-api-secret-token";
 
-export function buildApp({ db, telegram, config, logger = true }: AppDeps) {
+export function buildApp({
+  db,
+  telegram,
+  config,
+  logger = true,
+  now = () => new Date(),
+}: AppDeps) {
   const app = Fastify({ logger });
 
   // Error text can include database details, so callers only see a status.
@@ -45,7 +52,7 @@ export function buildApp({ db, telegram, config, logger = true }: AppDeps) {
     },
     async (req, reply) => {
       const outcome = await handleTelegramUpdate(
-        { db, telegram, allowedUserId: config.telegramAllowedUserId },
+        { db, telegram, allowedUserId: config.telegramAllowedUserId, now },
         req.body
       );
       req.log.info({ outcome }, "telegram update handled");

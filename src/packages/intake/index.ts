@@ -1,5 +1,6 @@
 import { formatGoals, formatSettings, loadGoalConfig } from "../goals/index.js";
 import { parseUpdate, type TelegramClient } from "../messaging/index.js";
+import { showToday } from "../plans/index.js";
 import {
   appendAudit,
   claimTelegramUpdate,
@@ -15,6 +16,7 @@ export type IntakeDeps = {
   db: Db;
   telegram: TelegramClient;
   allowedUserId: number;
+  now: () => Date;
 };
 
 export type IntakeOutcome = "replied" | "duplicate" | "rejected" | "ignored";
@@ -22,6 +24,7 @@ export type IntakeOutcome = "replied" | "duplicate" | "rejected" | "ignored";
 const NON_TEXT_REPLY = "I can only read text messages for now.";
 
 const HELP_TEXT = [
+  "/today: today's plan, hour by hour",
   "/goals: your goals and how they're spread over the week",
   "/settings: timezone, review time, and sleep and meal minimums",
   "",
@@ -66,7 +69,12 @@ export async function handleTelegramUpdate(
       details: { updateId: msg.updateId },
     });
 
-    const { text: reply, kind } = await replyTo(tx, userId, msg.text);
+    const { text: reply, kind } = await replyTo(
+      tx,
+      userId,
+      msg.text,
+      deps.now()
+    );
     await deps.telegram.sendMessage(msg.chatId, reply);
 
     await recordOutboundMessage(tx, {
@@ -85,7 +93,8 @@ export async function handleTelegramUpdate(
 async function replyTo(
   tx: Tx,
   userId: number,
-  text: string | null
+  text: string | null,
+  now: Date
 ): Promise<{ text: string; kind: string }> {
   if (text === null) return { text: NON_TEXT_REPLY, kind: "echo" };
   const command = commandName(text);
@@ -95,6 +104,8 @@ async function replyTo(
       const format = command === "goals" ? formatGoals : formatSettings;
       return { text: format(await loadGoalConfig(tx, userId)), kind: command };
     }
+    case "today":
+      return { text: await showToday(tx, userId, now), kind: "today" };
     case "help":
     case "start":
       return { text: HELP_TEXT, kind: "help" };

@@ -31,6 +31,8 @@ export function useHarness() {
     db: Db;
     telegram: ReturnType<typeof createFakeTelegram>;
     app: ReturnType<typeof buildApp>;
+    /** The app's clock. Tests set it before each request. */
+    now: Date;
   };
 
   beforeAll(async () => {
@@ -41,11 +43,13 @@ export function useHarness() {
   beforeEach(async () => {
     await resetForTests(ctx.db);
     ctx.telegram = createFakeTelegram();
+    ctx.now = new Date("2026-12-14T04:30:00Z");
     ctx.app = buildApp({
       db: ctx.db,
       telegram: ctx.telegram,
       config: testConfig,
       logger: false,
+      now: () => ctx.now,
     });
   });
 
