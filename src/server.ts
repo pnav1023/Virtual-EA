@@ -3,6 +3,7 @@ import { loadConfig } from "./config.js";
 import { createTelegramAdmin } from "./packages/messaging/admin.js";
 import { createTelegramClient } from "./packages/messaging/index.js";
 import { createDb } from "./packages/store/index.js";
+import { createWhoopClient } from "./packages/whoop/index.js";
 import { registerBotOnStartup } from "./register-bot.js";
 
 const config = loadConfig();
@@ -11,6 +12,7 @@ const app = buildApp({
   db,
   telegram: createTelegramClient(config.telegramBotToken),
   config,
+  whoop: config.whoop.app ? createWhoopClient(config.whoop.app) : null,
 });
 
 async function shutdown() {

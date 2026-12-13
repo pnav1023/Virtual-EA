@@ -3,6 +3,8 @@ import type { createTelegramAdmin } from "./packages/messaging/admin.js";
 export const BOT_COMMANDS = [
   { command: "today", description: "Today's plan, hour by hour" },
   { command: "week", description: "This week's plan, day by day" },
+  { command: "strain", description: "WHOOP strain goal and workouts" },
+  { command: "whoop", description: "Connect WHOOP" },
   { command: "goals", description: "Your goals and how they're spread" },
   { command: "settings", description: "Timezone, review time, minimums" },
   { command: "help", description: "What the bot understands" },

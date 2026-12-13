@@ -2,7 +2,7 @@
 
 An AI personal executive assistant that turns your explicitly defined goals into a realistic daily schedule, adapts it when life changes, and learns from end-of-day reflection.
 
-Today it is a private Telegram bot that keeps your goals and settings, plans your week on Sunday night and your day across all 24 hours (`/week`, `/today`), stores every plan as an immutable revision with an audit trail, and sends a nightly ping. It runs on Railway with a Postgres database.
+Today it is a private Telegram bot that keeps your goals and settings, plans your week on Sunday night and your day across all 24 hours (`/week`, `/today`), stores every plan as an immutable revision with an audit trail, and sends a nightly ping. Optionally it reads WHOOP to track workouts and a daily strain goal (`/strain`). It runs on Railway with a Postgres database.
 
 ## Set up the bot and deploy (one time)
 
@@ -121,6 +121,9 @@ The `railway-config` job in [`.github/workflows/ci.yml`](.github/workflows/ci.ym
 | `TELEGRAM_WEBHOOK_SECRET`  | web       | Secret, sent by Telegram in `X-Telegram-Bot-Api-Secret-Token` |
 | `USER_TIMEZONE`            | web, cron | Default `America/New_York`                                    |
 | `NIGHTLY_PING_TIME`        | web, cron | Default `21:00`                                               |
+| `WHOOP_CLIENT_ID`          | web, cron | Optional, from the WHOOP Developer Dashboard                  |
+| `WHOOP_CLIENT_SECRET`      | web, cron | Optional secret, from the WHOOP Developer Dashboard           |
+| `WHOOP_REDIRECT_URI`       | web, cron | Optional, `https://<web domain>/whoop/callback`               |
 
 ## Goals and settings
 
@@ -149,6 +152,28 @@ The bot's command menu is refreshed on every deploy (step 7).
 On Sunday at your review time the bot plans Monday to Sunday and sends it: each day's blocks, anything that couldn't be planned, and the next thing to do. It stores the plan as revision 1 of the week (trigger `weekly_job`). `/week` shows it again; if the week has no plan yet, `/week` plans the rest of it from now, keeping any day already planned with `/today`. Weekly goals are spread over the days their spreading rules allow, with the rest days and daily cap kept; with no spreading hint, sessions are spread over the whole week. A miss mid-week is respread over the days left, never doubled up, and what doesn't fit is reported as not planned. The rules are in [ADR 0006](docs/adr/0006-weekly-spreading.md).
 
 The weekly plan runs from the same `nightly-ping` cron service, every 15 minutes, so it needs no change in Railway.
+
+## Connect WHOOP (optional)
+
+With WHOOP connected, the bot tracks his workouts and a daily strain goal: **Day Strain at least 75% of the day's strain target**. WHOOP's API doesn't expose the target the app shows, so each morning, once WHOOP has scored his recovery, the bot asks for it on Telegram; his reply (a number such as `12.4`) sets it. Until he answers, an estimate from the recovery score is used and labelled "estimated". `/strain` and `/today` show the strain so far, what's needed, today's WHOOP workouts and the last finished day. `/strain 13` sets or changes today's target. Workouts are read, never scheduled, and planning doesn't depend on WHOOP. The rules are in [ADR 0007](docs/adr/0007-whoop-strain-goal.md).
+
+1. Sign in to the [WHOOP Developer Dashboard](https://developer-dashboard.whoop.com) with your WHOOP account, create a team, then create an app:
+   - **Scopes:** `read:cycles`, `read:recovery`, `read:workout` and `read:sleep` (sleep is for the coming WHOOP sleep integration, so you only consent once). `offline` is requested by the bot and needs no checkbox.
+   - **Redirect URI:** `https://<your web domain>/whoop/callback`, with the domain from step 7 (today `https://web-production-7f016fb1.up.railway.app/whoop/callback`).
+   - Leave the webhook URL empty: the bot polls.
+
+   A new app is in the Sandbox tier (up to 10 members), which needs no review.
+
+2. In Railway (`railway open`), go to **Project Settings > Shared Variables**, choose `production`, and add:
+   - `WHOOP_CLIENT_ID`: the app's Client ID.
+   - `WHOOP_CLIENT_SECRET`: the app's Client Secret.
+   - `WHOOP_REDIRECT_URI`: exactly the redirect URI you registered.
+
+   Deploy the staged change. Both services already reference these variables in `.railway/railway.ts`; while any is empty, WHOOP stays off and `/whoop` names what's missing.
+
+3. Send the bot `/whoop`. It replies with a link that works once, for 15 minutes. Open it, sign in to WHOOP and allow access. The page says `WHOOP is connected` and the bot confirms on Telegram.
+
+The `nightly-ping` cron reads WHOOP at most every 30 minutes: cycles (Day Strain), recoveries and workouts from the last two days, stored once per WHOOP record. It refreshes the access token as needed; WHOOP replaces the refresh token on every refresh, so only one run refreshes at a time. If access is lost (for example you revoked it in the WHOOP app), the bot says so once and you send `/whoop` again.
 
 ## Development
 

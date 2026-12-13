@@ -138,3 +138,22 @@ _Avoid_: preference, insight
 **Next action**:
 The single recommendation that ends a reply.
 _Avoid_: options, menu
+
+## WHOOP
+
+**WHOOP day**:
+One WHOOP cycle, from falling asleep to falling asleep. It counts toward the day he wakes up.
+_Avoid_: calendar day (when meaning the cycle)
+
+**Day Strain**:
+WHOOP's 0–21 strain score for a **WHOOP day**, including activity outside workouts. It is not the sum of workout strains.
+
+**Strain target**:
+The day's target strain that the WHOOP app shows. He gives it by message; without it, an estimate from his recovery is used and labelled "estimated".
+_Avoid_: strain goal (which is the 75% rule)
+
+**Strain goal**:
+The daily **Goal** that **Day Strain** reaches at least 75% of the **Strain target**.
+
+**Workout**:
+An activity WHOOP recorded. It is read from WHOOP and never scheduled as a **Plan block**.

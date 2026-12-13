@@ -1,4 +1,18 @@
 import { z } from "zod";
+import type { WhoopSetup } from "./packages/whoop/index.js";
+
+// Railway resolves a reference to an unset shared variable to "", so empty
+// means not set.
+const optional = z
+  .string()
+  .optional()
+  .transform((v) => (v ? v : undefined));
+
+const WHOOP_VARIABLES = [
+  "WHOOP_CLIENT_ID",
+  "WHOOP_CLIENT_SECRET",
+  "WHOOP_REDIRECT_URI",
+] as const;
 
 const jobEnvSchema = z.object({
   DATABASE_URL: z.string().min(1),
@@ -12,6 +26,12 @@ const jobEnvSchema = z.object({
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: "must be HH:MM (24h)" })
     .default("21:00"),
+  WHOOP_CLIENT_ID: optional,
+  WHOOP_CLIENT_SECRET: optional,
+  WHOOP_REDIRECT_URI: optional.refine(
+    (v) => v === undefined || v.startsWith("https://"),
+    { message: "must be an https URL" }
+  ),
 });
 
 const webEnvSchema = jobEnvSchema.extend({
@@ -29,6 +49,8 @@ export type JobConfig = {
   telegramAllowedUserId: number;
   timezone: string;
   nightlyPingTime: string;
+  /** WHOOP is optional: without its variables, nothing else changes. */
+  whoop: WhoopSetup;
 };
 
 export type Config = JobConfig & {
@@ -56,6 +78,26 @@ function toJobConfig(e: z.infer<typeof jobEnvSchema>): JobConfig {
     telegramAllowedUserId: e.TELEGRAM_ALLOWED_USER_ID,
     timezone: e.USER_TIMEZONE,
     nightlyPingTime: e.NIGHTLY_PING_TIME,
+    whoop: whoopSetup(e),
+  };
+}
+
+function whoopSetup(e: z.infer<typeof jobEnvSchema>): WhoopSetup {
+  const missing = WHOOP_VARIABLES.filter((name) => !e[name]);
+  if (
+    missing.length > 0 ||
+    !e.WHOOP_CLIENT_ID ||
+    !e.WHOOP_CLIENT_SECRET ||
+    !e.WHOOP_REDIRECT_URI
+  ) {
+    return { app: null, missing };
+  }
+  return {
+    app: {
+      clientId: e.WHOOP_CLIENT_ID,
+      clientSecret: e.WHOOP_CLIENT_SECRET,
+      redirectUri: e.WHOOP_REDIRECT_URI,
+    },
   };
 }
 
