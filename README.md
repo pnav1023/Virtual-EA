@@ -69,7 +69,7 @@ and confirm. Railway creates the Postgres database and passes its `DATABASE_URL`
 - `web` runs `npm run migrate` before each deploy and only goes live once `/health` answers.
 - `nightly-ping` runs `npm run nightly-ping` on the cron schedule `*/15 * * * *` (every 15 minutes; Railway cron schedules are in UTC). You'll see the schedule under the service's **Settings > Cron Schedule**.
 
-Later pushes to `main` deploy both services once CI passes. Changes to `.railway/railway.ts` take effect only when you run `railway config apply` again, and the file wins over dashboard edits to the settings it declares.
+Later pushes to `main` deploy both services once CI passes. That needs the Railway GitHub app to have access to this repository (GitHub **Settings > Applications > Railway > Configure**); without it, `railway config apply` still succeeds but no push ever deploys. If you grant access afterwards, run `railway config apply` again. Changes to `.railway/railway.ts` take effect only when you run `railway config apply` again, and the file wins over dashboard edits to the settings it declares.
 
 ### 7. Give the web service a public domain and register the webhook
 
