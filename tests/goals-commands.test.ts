@@ -177,6 +177,7 @@ describe("/help", () => {
     expect(await send(command)).toBe(
       [
         "/today: today's plan, hour by hour",
+        "/week: this week's plan, day by day",
         "/goals: your goals and how they're spread over the week",
         "/settings: timezone, review time, and sleep and meal minimums",
         "",

@@ -1,1 +1,3 @@
-export { showToday, type PlanTrigger } from "./lib/today.js";
+export { showToday } from "./lib/today.js";
+export { planNextWeek, replanWeek, showWeek } from "./lib/week.js";
+export type { PlanTrigger } from "./lib/revisions.js";

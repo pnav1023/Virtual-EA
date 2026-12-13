@@ -1,6 +1,6 @@
 import { formatGoals, formatSettings, loadGoalConfig } from "../goals/index.js";
 import { parseUpdate, type TelegramClient } from "../messaging/index.js";
-import { showToday } from "../plans/index.js";
+import { showToday, showWeek } from "../plans/index.js";
 import {
   appendAudit,
   claimTelegramUpdate,
@@ -25,6 +25,7 @@ const NON_TEXT_REPLY = "I can only read text messages for now.";
 
 const HELP_TEXT = [
   "/today: today's plan, hour by hour",
+  "/week: this week's plan, day by day",
   "/goals: your goals and how they're spread over the week",
   "/settings: timezone, review time, and sleep and meal minimums",
   "",
@@ -106,6 +107,8 @@ async function replyTo(
     }
     case "today":
       return { text: await showToday(tx, userId, now), kind: "today" };
+    case "week":
+      return { text: await showWeek(tx, userId, now), kind: "week" };
     case "help":
     case "start":
       return { text: HELP_TEXT, kind: "help" };

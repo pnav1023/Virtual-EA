@@ -2,7 +2,7 @@
 
 An AI personal executive assistant that turns your explicitly defined goals into a realistic daily schedule, adapts it when life changes, and learns from end-of-day reflection.
 
-Today it is a private Telegram bot that keeps your goals and settings, plans your day across all 24 hours (`/today`), stores every plan as an immutable revision with an audit trail, and sends a nightly ping. It runs on Railway with a Postgres database.
+Today it is a private Telegram bot that keeps your goals and settings, plans your week on Sunday night and your day across all 24 hours (`/week`, `/today`), stores every plan as an immutable revision with an audit trail, and sends a nightly ping. It runs on Railway with a Postgres database.
 
 ## Set up the bot and deploy (one time)
 
@@ -140,9 +140,15 @@ To change something later, update the variable and deploy the staged change; the
 
 ## Today's plan
 
-`/today` shows the day hour by hour: last night's Sleep, meals, activities for daily goals that have activity templates, and tonight's Sleep, then the one thing to do next. The first `/today` of a day plans it from that moment and stores the plan as revision 1 (actor: assistant); later `/today` messages show the stored plan. Quantity goals such as steps or nutrition are tracked, not scheduled, and weekly goals aren't planned yet. The placement rules (when Sleep and meals go without fixed times, how activities are chosen and what happens when something doesn't fit) are in [ADR 0005](docs/adr/0005-greedy-day-scheduler.md).
+`/today` shows the day hour by hour: last night's Sleep, meals, activities for daily goals that have activity templates, and tonight's Sleep, then the one thing to do next. The first `/today` of a day plans it from that moment and stores the plan as revision 1 (actor: assistant); later `/today` messages show the stored plan. Quantity goals such as steps or nutrition are tracked, not scheduled. Once the week is planned, `/today` shows its day from the week plan. The placement rules (when Sleep and meals go without fixed times, how activities are chosen and what happens when something doesn't fit) are in [ADR 0005](docs/adr/0005-greedy-day-scheduler.md).
 
 The bot's command menu is refreshed on every deploy (step 7).
+
+## The week's plan
+
+On Sunday at your review time the bot plans Monday to Sunday and sends it: each day's blocks, anything that couldn't be planned, and the next thing to do. It stores the plan as revision 1 of the week (trigger `weekly_job`). `/week` shows it again; if the week has no plan yet, `/week` plans the rest of it from now, keeping any day already planned with `/today`. Weekly goals are spread over the days their spreading rules allow, with the rest days and daily cap kept; with no spreading hint, sessions are spread over the whole week. A miss mid-week is respread over the days left, never doubled up, and what doesn't fit is reported as not planned. The rules are in [ADR 0006](docs/adr/0006-weekly-spreading.md).
+
+The weekly plan runs from the same `nightly-ping` cron service, every 15 minutes, so it needs no change in Railway.
 
 ## Development
 
@@ -156,14 +162,14 @@ npm run check              # lint, typecheck, module boundaries, tests
 
 Set `DATABASE_URL` to point tests at another database. Code layout and import rules are in [src/packages/README.md](src/packages/README.md).
 
-| Command                | What it does                                 |
-| ---------------------- | -------------------------------------------- |
-| `npm run dev`          | Runs the web service with reload (reads env) |
-| `npm run build`        | Compiles to `dist/`                          |
-| `npm run migrate`      | Applies database migrations                  |
-| `npm run pre-deploy`   | Migrates, then applies the seed if it is set |
-| `npm run nightly-ping` | Runs the nightly ping job once               |
-| `npm run seed:check`   | Validates a seed (no database needed)        |
-| `npm run seed:apply`   | Validates and applies a seed                 |
+| Command                | What it does                                             |
+| ---------------------- | -------------------------------------------------------- |
+| `npm run dev`          | Runs the web service with reload (reads env)             |
+| `npm run build`        | Compiles to `dist/`                                      |
+| `npm run migrate`      | Applies database migrations                              |
+| `npm run pre-deploy`   | Migrates, then applies the seed if it is set             |
+| `npm run nightly-ping` | Runs the scheduled jobs once (nightly ping, weekly plan) |
+| `npm run seed:check`   | Validates a seed (no database needed)                    |
+| `npm run seed:apply`   | Validates and applies a seed                             |
 
 Domain terms are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).

@@ -1,5 +1,5 @@
-import type { CurrentGoalConfig } from "../../goals/index.js";
-import type { ActivityRequest } from "../../planning/index.js";
+import type { ActivityTemplate, Goal } from "../../goals/index.js";
+import type { ActivityRequest } from "./types.js";
 
 /**
  * What a day should hold beyond Sleep and meals: active daily goals measured
@@ -8,9 +8,12 @@ import type { ActivityRequest } from "../../planning/index.js";
  * longer than one session of its first template is split into equal
  * sessions.
  */
-export function dayRequests(config: CurrentGoalConfig): ActivityRequest[] {
-  const templates = new Map(config.templates.map((t) => [t.key, t]));
-  return config.goals.flatMap((goal) => {
+export function dayRequests(
+  goals: Goal[],
+  templateList: ActivityTemplate[]
+): ActivityRequest[] {
+  const templates = new Map(templateList.map((t) => [t.key, t]));
+  return goals.flatMap((goal) => {
     if (goal.status !== "active" || goal.period !== "day") return [];
     const approved = goal.templates.filter((k) => templates.has(k));
     const first = templates.get(approved[0] ?? "");
