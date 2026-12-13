@@ -1,6 +1,11 @@
 import { afterAll, beforeAll, beforeEach } from "vitest";
 import { buildApp } from "../../src/app.js";
 import type { Config } from "../../src/config.js";
+import {
+  createFakeGoogleCalendar,
+  type FakeGoogleCalendar,
+} from "../../src/packages/calendar/fake.js";
+import { createTokenCipher } from "../../src/packages/encryption/index.js";
 import { createFakeTelegram } from "../../src/packages/messaging/fake.js";
 import {
   createDb,
@@ -23,7 +28,10 @@ export const testConfig: Config = {
   telegramWebhookSecret: WEBHOOK_SECRET,
   timezone: "America/New_York",
   nightlyPingTime: "21:00",
+  google: { app: null, missing: [] },
 };
+
+export const testCipher = createTokenCipher(Buffer.alloc(32, 9));
 
 /** Wires a real test database and a fake Telegram into the app for each test. */
 export function useHarness() {
@@ -31,6 +39,9 @@ export function useHarness() {
     db: Db;
     telegram: ReturnType<typeof createFakeTelegram>;
     app: ReturnType<typeof buildApp>;
+    google: FakeGoogleCalendar;
+    /** Work the app started in the background, such as the first calendar sync. */
+    background: Promise<unknown>[];
     /** The app's clock. Tests set it before each request. */
     now: Date;
   };
@@ -43,11 +54,15 @@ export function useHarness() {
   beforeEach(async () => {
     await resetForTests(ctx.db);
     ctx.telegram = createFakeTelegram();
+    ctx.google = createFakeGoogleCalendar();
+    ctx.background = [];
     ctx.now = new Date("2026-12-14T04:30:00Z");
     ctx.app = buildApp({
       db: ctx.db,
       telegram: ctx.telegram,
       config: testConfig,
+      calendar: { ready: true, google: ctx.google, cipher: testCipher },
+      background: (_name, task) => ctx.background.push(task()),
       logger: false,
       now: () => ctx.now,
     });

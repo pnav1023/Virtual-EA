@@ -1,4 +1,20 @@
 import { z } from "zod";
+import type { GoogleApp } from "./packages/calendar/index.js";
+import { parseEncryptionKey } from "./packages/encryption/index.js";
+
+// Railway resolves a reference to an unset shared variable to "", so empty
+// means not set.
+const optional = z
+  .string()
+  .optional()
+  .transform((v) => (v ? v : undefined));
+
+const GOOGLE_VARIABLES = [
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+  "GOOGLE_REDIRECT_URI",
+  "TOKEN_ENCRYPTION_KEY",
+] as const;
 
 const jobEnvSchema = z.object({
   DATABASE_URL: z.string().min(1),
@@ -12,6 +28,17 @@ const jobEnvSchema = z.object({
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: "must be HH:MM (24h)" })
     .default("21:00"),
+  // Seals OAuth tokens at rest. A malformed key is a mistake, not "off".
+  TOKEN_ENCRYPTION_KEY: optional.refine(
+    (v) => v === undefined || parseEncryptionKey(v) !== null,
+    { message: "must be 32 bytes, base64-encoded" }
+  ),
+  GOOGLE_CLIENT_ID: optional,
+  GOOGLE_CLIENT_SECRET: optional,
+  GOOGLE_REDIRECT_URI: optional.refine(
+    (v) => v === undefined || v.startsWith("https://"),
+    { message: "must be an https URL" }
+  ),
 });
 
 const webEnvSchema = jobEnvSchema.extend({
@@ -22,6 +49,10 @@ const webEnvSchema = jobEnvSchema.extend({
   }),
 });
 
+/** Google Calendar is optional: without its variables, nothing else changes. */
+export type GoogleSetup =
+  { app: GoogleApp; encryptionKey: Buffer } | { app: null; missing: string[] };
+
 /** Settings for scheduled jobs, which never receive webhooks. */
 export type JobConfig = {
   databaseUrl: string;
@@ -29,6 +60,7 @@ export type JobConfig = {
   telegramAllowedUserId: number;
   timezone: string;
   nightlyPingTime: string;
+  google: GoogleSetup;
 };
 
 export type Config = JobConfig & {
@@ -56,6 +88,29 @@ function toJobConfig(e: z.infer<typeof jobEnvSchema>): JobConfig {
     telegramAllowedUserId: e.TELEGRAM_ALLOWED_USER_ID,
     timezone: e.USER_TIMEZONE,
     nightlyPingTime: e.NIGHTLY_PING_TIME,
+    google: googleSetup(e),
+  };
+}
+
+function googleSetup(e: z.infer<typeof jobEnvSchema>): GoogleSetup {
+  const key = e.TOKEN_ENCRYPTION_KEY
+    ? parseEncryptionKey(e.TOKEN_ENCRYPTION_KEY)
+    : null;
+  if (
+    !e.GOOGLE_CLIENT_ID ||
+    !e.GOOGLE_CLIENT_SECRET ||
+    !e.GOOGLE_REDIRECT_URI ||
+    !key
+  ) {
+    return { app: null, missing: GOOGLE_VARIABLES.filter((name) => !e[name]) };
+  }
+  return {
+    app: {
+      clientId: e.GOOGLE_CLIENT_ID,
+      clientSecret: e.GOOGLE_CLIENT_SECRET,
+      redirectUri: e.GOOGLE_REDIRECT_URI,
+    },
+    encryptionKey: key,
   };
 }
 

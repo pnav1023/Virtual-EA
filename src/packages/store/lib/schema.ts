@@ -90,6 +90,46 @@ export interface PlanRevisionsTable {
   created_at: CreatedAt;
 }
 
+export type GoogleConnectionStatus = "connected" | "needs_reconnect";
+
+export interface GoogleConnectionsTable {
+  user_id: number;
+  access_token: string;
+  refresh_token: string;
+  expires_at: Date;
+  scope: string;
+  status: GoogleConnectionStatus;
+  calendar_id: string | null;
+  sync_notice_sent: Generated<boolean>;
+  connected_at: Date;
+  updated_at: Date;
+}
+
+export interface GoogleOauthStatesTable {
+  state: string;
+  user_id: number;
+  expires_at: Date;
+}
+
+export type CalendarSyncState = "pending" | "synced" | "retrying" | "lapsed";
+
+export interface CalendarEventsTable {
+  id: Generated<number>;
+  user_id: number;
+  block_id: string;
+  event_id: string;
+  body: JSONColumnType<Record<string, unknown> | null>;
+  body_hash: string | null;
+  starts_at: Date | null;
+  synced_hash: string | null;
+  synced_starts_at: Date | null;
+  state: CalendarSyncState;
+  attempts: Generated<number>;
+  next_attempt_at: Date | null;
+  last_error: string | null;
+  updated_at: Date;
+}
+
 export interface Database {
   users: UsersTable;
   telegram_updates: TelegramUpdatesTable;
@@ -100,4 +140,7 @@ export interface Database {
   config_item_versions: ConfigItemVersionsTable;
   plans: PlansTable;
   plan_revisions: PlanRevisionsTable;
+  google_connections: GoogleConnectionsTable;
+  google_oauth_states: GoogleOauthStatesTable;
+  calendar_events: CalendarEventsTable;
 }

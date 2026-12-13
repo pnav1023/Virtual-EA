@@ -2,7 +2,7 @@
 
 An AI personal executive assistant that turns your explicitly defined goals into a realistic daily schedule, adapts it when life changes, and learns from end-of-day reflection.
 
-Today it is a private Telegram bot that keeps your goals and settings, plans your week on Sunday night and your day across all 24 hours (`/week`, `/today`), stores every plan as an immutable revision with an audit trail, and sends a nightly ping. It runs on Railway with a Postgres database.
+Today it is a private Telegram bot that keeps your goals and settings, plans your week on Sunday night and your day across all 24 hours (`/week`, `/today`), stores every plan as an immutable revision with an audit trail, publishes the week to a Google calendar of its own, and sends a nightly ping. It runs on Railway with a Postgres database.
 
 ## Set up the bot and deploy (one time)
 
@@ -121,6 +121,10 @@ The `railway-config` job in [`.github/workflows/ci.yml`](.github/workflows/ci.ym
 | `TELEGRAM_WEBHOOK_SECRET`  | web       | Secret, sent by Telegram in `X-Telegram-Bot-Api-Secret-Token` |
 | `USER_TIMEZONE`            | web, cron | Default `America/New_York`                                    |
 | `NIGHTLY_PING_TIME`        | web, cron | Default `21:00`                                               |
+| `GOOGLE_CLIENT_ID`         | web, cron | From the Google Cloud OAuth client; see "Google Calendar"     |
+| `GOOGLE_CLIENT_SECRET`     | web, cron | Secret, from the same OAuth client                            |
+| `GOOGLE_REDIRECT_URI`      | web, cron | `https://<domain>/google/callback`                            |
+| `TOKEN_ENCRYPTION_KEY`     | web, cron | Secret, 32 random bytes in base64 (`openssl rand -base64 32`) |
 
 ## Goals and settings
 
@@ -149,6 +153,33 @@ The bot's command menu is refreshed on every deploy (step 7).
 On Sunday at your review time the bot plans Monday to Sunday and sends it: each day's blocks, anything that couldn't be planned, and the next thing to do. It stores the plan as revision 1 of the week (trigger `weekly_job`). `/week` shows it again; if the week has no plan yet, `/week` plans the rest of it from now, keeping any day already planned with `/today`. Weekly goals are spread over the days their spreading rules allow, with the rest days and daily cap kept; with no spreading hint, sessions are spread over the whole week. A miss mid-week is respread over the days left, never doubled up, and what doesn't fit is reported as not planned. The rules are in [ADR 0006](docs/adr/0006-weekly-spreading.md).
 
 The weekly plan runs from the same `nightly-ping` cron service, every 15 minutes, so it needs no change in Railway.
+
+## Google Calendar
+
+The assistant publishes the week to a calendar it creates in your Google account, named "Virtual EA". Your other calendars are untouched. Each event holds only the block's label and the activity template's instructions. Every 15 minutes the `nightly-ping` cron service makes that calendar match the latest week plans (this week and next): new blocks are added, moved ones updated and removed ones deleted. Anything that has already started is left alone. Publishing twice changes nothing. If Google is down, the plan stays in the database, each event is retried with backoff, and the bot tells you once that the sync is incomplete. `/calendar` shows how the sync is going. The design is in [ADR 0008](docs/adr/0008-publishing-through-a-staged-outbox.md).
+
+Google tokens are stored encrypted with `TOKEN_ENCRYPTION_KEY`. Replacing that key makes the stored tokens unreadable, so you'd need to reconnect.
+
+To turn it on (one time):
+
+1. In the [Google Cloud console](https://console.cloud.google.com/projectcreate), create a project named `Virtual EA`.
+2. Open [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) for that project and choose **Enable**.
+3. Open [Google Auth Platform](https://console.cloud.google.com/auth/overview) and choose **Get started**. Enter the app name `Virtual EA` and your email, choose **External** as the audience, and finish.
+4. Under **Data Access**, choose **Add or remove scopes**, paste these two into **Manually add scopes**, then **Add to table**, **Update** and **Save**:
+
+   ```text
+   https://www.googleapis.com/auth/calendar.app.created
+   https://www.googleapis.com/auth/calendar.freebusy
+   ```
+
+   The first lets the app create its own calendar and manage the events on it, and nothing else. The second lets it see when your other calendars are busy (used from slice 6), so you only consent once.
+
+5. Under **Audience**, choose **Publish app**, then **Confirm**. In "Testing" status Google expires the sign-in after 7 days. The app stays unverified, which is fine for your own account: the consent screen warns that Google hasn't verified it.
+6. Under **Clients**, choose **Create client**: type **Web application**, name `Virtual EA`, and under **Authorized redirect URIs** add `https://<domain>/google/callback`, with the web service's domain from "Give the web service a public domain" above. Choose **Create** and copy the client ID and client secret.
+7. In Railway (`railway open`), under **Project Settings > Shared Variables**, `production`, add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. `GOOGLE_REDIRECT_URI` must match step 6 exactly, and `TOKEN_ENCRYPTION_KEY` must be 32 random bytes in base64 (`openssl rand -base64 32`); add them too if they aren't there. Deploy the staged change.
+8. Send the bot `/calendar` and open the link within 15 minutes. If you're trying it with a test Google account first, sign in with that one: the warning appears, choose **Advanced**, then **Go to Virtual EA**, and allow both permissions. The browser says it's connected, the bot confirms, and the "Virtual EA" calendar fills with the planned weeks within a minute.
+
+To move to another Google account later, send `/calendar` again and sign in with that account. The assistant creates its calendar there and fills it. The calendar in the old account stays as it was; delete it in Google Calendar if you don't want it.
 
 ## Development
 

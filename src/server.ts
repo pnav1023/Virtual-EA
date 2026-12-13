@@ -1,4 +1,5 @@
 import { buildApp } from "./app.js";
+import { calendarSetup } from "./calendar-setup.js";
 import { loadConfig } from "./config.js";
 import { createTelegramAdmin } from "./packages/messaging/admin.js";
 import { createTelegramClient } from "./packages/messaging/index.js";
@@ -11,6 +12,7 @@ const app = buildApp({
   db,
   telegram: createTelegramClient(config.telegramBotToken),
   config,
+  calendar: calendarSetup(config.google),
 });
 
 async function shutdown() {

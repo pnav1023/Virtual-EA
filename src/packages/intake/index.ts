@@ -1,3 +1,4 @@
+import { calendarCommand, type CalendarSetup } from "../calendar/index.js";
 import { formatGoals, formatSettings, loadGoalConfig } from "../goals/index.js";
 import { parseUpdate, type TelegramClient } from "../messaging/index.js";
 import { showToday, showWeek } from "../plans/index.js";
@@ -16,6 +17,7 @@ export type IntakeDeps = {
   db: Db;
   telegram: TelegramClient;
   allowedUserId: number;
+  calendar: CalendarSetup;
   now: () => Date;
 };
 
@@ -28,6 +30,7 @@ const HELP_TEXT = [
   "/week: this week's plan, day by day",
   "/goals: your goals and how they're spread over the week",
   "/settings: timezone, review time, and sleep and meal minimums",
+  "/calendar: connect Google Calendar, or see how its sync is going",
   "",
   "Anything else is echoed back for now.",
 ].join("\n");
@@ -74,6 +77,7 @@ export async function handleTelegramUpdate(
       tx,
       userId,
       msg.text,
+      deps.calendar,
       deps.now()
     );
     await deps.telegram.sendMessage(msg.chatId, reply);
@@ -95,6 +99,7 @@ async function replyTo(
   tx: Tx,
   userId: number,
   text: string | null,
+  calendar: CalendarSetup,
   now: Date
 ): Promise<{ text: string; kind: string }> {
   if (text === null) return { text: NON_TEXT_REPLY, kind: "echo" };
@@ -109,6 +114,11 @@ async function replyTo(
       return { text: await showToday(tx, userId, now), kind: "today" };
     case "week":
       return { text: await showWeek(tx, userId, now), kind: "week" };
+    case "calendar":
+      return {
+        text: await calendarCommand(tx, userId, calendar, now),
+        kind: "calendar",
+      };
     case "help":
     case "start":
       return { text: HELP_TEXT, kind: "help" };
