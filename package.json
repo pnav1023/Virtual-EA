@@ -12,6 +12,8 @@
     "start": "node dist/server.js",
     "migrate": "node dist/migrate.js",
     "nightly-ping": "node dist/nightly-ping.js",
+    "seed:check": "node dist/seed.js check",
+    "seed:apply": "node dist/seed.js apply",
     "telegram:set-webhook": "node dist/set-webhook.js",
     "dev": "tsx watch src/server.ts",
     "typecheck": "tsc --noEmit",
