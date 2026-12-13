@@ -5,7 +5,7 @@
 // on the next apply. Railway does not read it during deploys, so changes here
 // only take effect when someone runs `railway config apply`.
 //
-// The Telegram secrets are project shared variables, set in the dashboard
+// The Telegram secrets and the seed are project shared variables, set in the dashboard
 // (Project Settings > Shared Variables). They never live in this repository.
 import { defineRailway, github, postgres, project, service } from "railway/iac";
 
@@ -37,6 +37,8 @@ export default defineRailway((ctx) => {
     env: {
       ...settings,
       TELEGRAM_WEBHOOK_SECRET: ctx.shared.TELEGRAM_WEBHOOK_SECRET,
+      // Read only by `npm run seed:apply`; see "Goals and settings" in the README.
+      SEED_YAML: ctx.shared.SEED_YAML,
     },
   });
 
