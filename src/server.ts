@@ -1,0 +1,21 @@
+import { buildApp } from "./app.js";
+import { loadConfig } from "./config.js";
+import { createTelegramClient } from "./packages/messaging/index.js";
+import { createDb } from "./packages/store/index.js";
+
+const config = loadConfig();
+const db = createDb(config.databaseUrl);
+const app = buildApp({
+  db,
+  telegram: createTelegramClient(config.telegramBotToken),
+  config,
+});
+
+async function shutdown() {
+  await app.close();
+  await db.destroy();
+}
+process.once("SIGTERM", () => void shutdown());
+process.once("SIGINT", () => void shutdown());
+
+await app.listen({ host: "0.0.0.0", port: config.port });
