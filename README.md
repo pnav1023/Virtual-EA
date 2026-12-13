@@ -106,6 +106,27 @@ Run it again if you change the bot token, the webhook secret or the domain.
 
 Messages from anyone else get no reply and aren't stored.
 
+## Goals and settings
+
+Your settings (timezone, review time, sleep and meal windows and minimums), goals and activity templates come from one YAML seed file. [`seed/example.yaml`](seed/example.yaml) documents every field; its targets are placeholders.
+
+This repository is public, so **don't commit your own seed file**. `seed/*.yaml` other than the example is git-ignored. Keep yours in Render as a secret file:
+
+1. Copy `seed/example.yaml` to `seed/mine.yaml` and edit it.
+2. Check it locally: `npm run build && npm run seed:check -- seed/mine.yaml`. Every problem is listed with where it is, for example `goals.zone-two.target: must be more than 0`.
+3. In the Render Dashboard, open `virtual-ea-web`, go to **Environment > Secret Files**, add a file named `seed.yaml` with your file's contents, and save. Render redeploys the service.
+4. When the deploy is **Live**, open the **Shell** tab and run:
+
+   ```bash
+   npm run seed:apply -- /etc/secrets/seed.yaml
+   ```
+
+   It prints what changed, such as `goals updated: zone-two`, or `Nothing changed.`
+
+5. Send the bot `/goals` and `/settings` to see what it understood.
+
+To change something later, edit the secret file and run step 4 again. The seed describes everything: a changed goal, template or setting gets a new version (earlier periods keep the old one), and a goal or template you remove from the file is archived, not deleted. Keys (`key: zone-two`) identify things across versions, so renaming a key archives the old one and creates a new one.
+
 ## Configuration
 
 | Variable                   | Used by   | Notes                                                         |
@@ -114,8 +135,8 @@ Messages from anyone else get no reply and aren't stored.
 | `TELEGRAM_BOT_TOKEN`       | web, cron | Secret, from BotFather                                        |
 | `TELEGRAM_ALLOWED_USER_ID` | web, cron | Secret, your numeric Telegram user ID                         |
 | `TELEGRAM_WEBHOOK_SECRET`  | web       | Secret, sent by Telegram in `X-Telegram-Bot-Api-Secret-Token` |
-| `USER_TIMEZONE`            | web, cron | Default `America/New_York`                                    |
-| `NIGHTLY_PING_TIME`        | web, cron | Default `21:00`                                               |
+| `USER_TIMEZONE`            | web, cron | Default `America/New_York`; the seed's timezone replaces it   |
+| `NIGHTLY_PING_TIME`        | web, cron | Default `21:00`; the seed's review time replaces it           |
 
 ## Development
 
@@ -135,3 +156,7 @@ Set `DATABASE_URL` to point tests at another database. Code layout and import ru
 | `npm run build`        | Compiles to `dist/`                          |
 | `npm run migrate`      | Applies database migrations                  |
 | `npm run nightly-ping` | Runs the nightly ping job once               |
+| `npm run seed:check`   | Validates a seed file (no database needed)   |
+| `npm run seed:apply`   | Validates and applies a seed file            |
+
+Domain terms are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).

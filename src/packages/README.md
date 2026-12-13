@@ -25,9 +25,10 @@ Run `npm run lint:boundaries` to check these rules. It also runs in CI and in th
 
 ## Current packages
 
-| Package     | Entry points                      | Owns                                                           |
-| ----------- | --------------------------------- | -------------------------------------------------------------- |
-| `store`     | `index.ts`, `testing.ts`          | Postgres connection, migrations and every SQL query            |
-| `messaging` | `index.ts`, `fake.ts`, `admin.ts` | The Telegram adapter, update parsing and an in-memory fake     |
-| `intake`    | `index.ts`                        | Handling one webhook update: allowlist, dedupe, storage, reply |
-| `jobs`      | `index.ts`                        | Scheduled jobs (the nightly ping)                              |
+| Package     | Entry points                          | Owns                                                                                                      |
+| ----------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `store`     | `index.ts`, `config.ts`, `testing.ts` | Postgres connection, migrations and every SQL query                                                       |
+| `messaging` | `index.ts`, `fake.ts`, `admin.ts`     | The Telegram adapter, update parsing and an in-memory fake                                                |
+| `intake`    | `index.ts`                            | Handling one webhook update: allowlist, dedupe, storage, reply                                            |
+| `goals`     | `index.ts`, `seed.ts`                 | Settings, goals and activity templates: seed validation, versioned storage, `/goals` and `/settings` text |
+| `jobs`      | `index.ts`                            | Scheduled jobs (the nightly ping)                                                                         |
