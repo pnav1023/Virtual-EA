@@ -223,4 +223,102 @@ export const migrations: Record<string, Migration> = {
       `.execute(db);
     },
   },
+
+  "0005_whoop": {
+    async up(db: Kysely<unknown>) {
+      // One row per user. A refresh replaces both tokens in one update,
+      // because WHOOP invalidates the old pair as soon as it issues a new one.
+      await db.schema
+        .createTable("whoop_connections")
+        .addColumn("user_id", "bigint", (c) =>
+          c.primaryKey().references("users.id")
+        )
+        .addColumn("access_token", "text", (c) => c.notNull())
+        .addColumn("refresh_token", "text", (c) => c.notNull())
+        .addColumn("expires_at", "timestamptz", (c) => c.notNull())
+        .addColumn("scope", "text", (c) => c.notNull())
+        .addColumn("status", "text", (c) =>
+          c.notNull().check(sql`status in ('connected', 'needs_reconnect')`)
+        )
+        .addColumn("connected_at", "timestamptz", (c) => c.notNull())
+        .addColumn("updated_at", "timestamptz", (c) => c.notNull())
+        .execute();
+
+      await db.schema
+        .createTable("whoop_oauth_states")
+        .addColumn("state", "text", (c) => c.primaryKey())
+        .addColumn("user_id", "bigint", (c) =>
+          c.notNull().references("users.id")
+        )
+        .addColumn("expires_at", "timestamptz", (c) => c.notNull())
+        .addColumn("used_at", "timestamptz")
+        .addColumn("created_at", "timestamptz", (c) =>
+          c.notNull().defaultTo(sql`now()`)
+        )
+        .execute();
+
+      // Measurements from any source. A source's record is stored once and
+      // updated in place while the source rescores it.
+      await db.schema
+        .createTable("metric_observations")
+        .addColumn("id", "bigserial", (c) => c.primaryKey())
+        .addColumn("user_id", "bigint", (c) =>
+          c.notNull().references("users.id")
+        )
+        .addColumn("metric", "text", (c) => c.notNull())
+        .addColumn("source", "text", (c) =>
+          c.notNull().check(sql`source in ('manual', 'whoop')`)
+        )
+        .addColumn("external_id", "text")
+        .addColumn("local_date", "date", (c) => c.notNull())
+        .addColumn("value", "double precision")
+        .addColumn("unit", "text", (c) => c.notNull())
+        .addColumn("started_at", "timestamptz")
+        .addColumn("ended_at", "timestamptz")
+        .addColumn("details", "jsonb", (c) =>
+          c.notNull().defaultTo(sql`'{}'::jsonb`)
+        )
+        .addColumn("created_at", "timestamptz", (c) =>
+          c.notNull().defaultTo(sql`now()`)
+        )
+        .addColumn("updated_at", "timestamptz", (c) => c.notNull())
+        .addUniqueConstraint("metric_observations_source_record", [
+          "user_id",
+          "source",
+          "metric",
+          "external_id",
+        ])
+        .execute();
+
+      await db.schema
+        .createTable("strain_days")
+        .addColumn("user_id", "bigint", (c) =>
+          c.notNull().references("users.id")
+        )
+        .addColumn("local_date", "date", (c) => c.notNull())
+        .addColumn("cycle_id", "text", (c) => c.notNull())
+        .addColumn("asked_at", "timestamptz")
+        .addColumn("user_target", "double precision")
+        .addColumn("user_target_at", "timestamptz")
+        .addColumn("evaluated_at", "timestamptz")
+        .addColumn("strain", "double precision")
+        .addColumn("target", "double precision")
+        .addColumn("target_source", "text", (c) =>
+          c.check(sql`target_source in ('whoop_app', 'estimated')`)
+        )
+        .addColumn("met", "boolean")
+        .addPrimaryKeyConstraint("strain_days_pk", ["user_id", "local_date"])
+        .execute();
+    },
+    async down(db: Kysely<unknown>) {
+      for (const table of [
+        "strain_days",
+        "metric_observations",
+        "whoop_oauth_states",
+        "whoop_connections",
+      ]) {
+        await db.schema.dropTable(table).execute();
+      }
+    },
+  },
 };

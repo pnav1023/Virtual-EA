@@ -90,8 +90,70 @@ export interface PlanRevisionsTable {
   created_at: CreatedAt;
 }
 
+export type WhoopConnectionStatus = "connected" | "needs_reconnect";
+
+export interface WhoopConnectionsTable {
+  user_id: number;
+  access_token: string;
+  refresh_token: string;
+  expires_at: Date;
+  scope: string;
+  status: WhoopConnectionStatus;
+  connected_at: Date;
+  updated_at: Date;
+}
+
+export interface WhoopOauthStatesTable {
+  state: string;
+  user_id: number;
+  expires_at: Date;
+  used_at: Date | null;
+  created_at: CreatedAt;
+}
+
+export type ObservationSource = "manual" | "whoop";
+
+export interface MetricObservationsTable {
+  id: Generated<number>;
+  user_id: number;
+  metric: string;
+  source: ObservationSource;
+  /** The source's own record ID; with source and metric it identifies the record. */
+  external_id: string | null;
+  /** YYYY-MM-DD; read back as a string, never as a Date. */
+  local_date: string;
+  value: number | null;
+  unit: string;
+  started_at: Date | null;
+  ended_at: Date | null;
+  details: JSONColumnType<Record<string, unknown>>;
+  created_at: CreatedAt;
+  updated_at: Date;
+}
+
+export type StrainTargetSource = "whoop_app" | "estimated";
+
+export interface StrainDaysTable {
+  user_id: number;
+  /** The WHOOP cycle's day, YYYY-MM-DD. */
+  local_date: string;
+  cycle_id: string;
+  asked_at: Date | null;
+  user_target: number | null;
+  user_target_at: Date | null;
+  evaluated_at: Date | null;
+  strain: number | null;
+  target: number | null;
+  target_source: StrainTargetSource | null;
+  met: boolean | null;
+}
+
 export interface Database {
   users: UsersTable;
+  whoop_connections: WhoopConnectionsTable;
+  whoop_oauth_states: WhoopOauthStatesTable;
+  metric_observations: MetricObservationsTable;
+  strain_days: StrainDaysTable;
   telegram_updates: TelegramUpdatesTable;
   messages: MessagesTable;
   audit_events: AuditEventsTable;

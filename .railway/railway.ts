@@ -5,8 +5,9 @@
 // on the next apply. Railway does not read it during deploys; the
 // `railway-config` CI job applies it on every push to main, after `check`.
 //
-// The Telegram secrets and the seed are project shared variables, set in the dashboard
-// (Project Settings > Shared Variables). They never live in this repository.
+// The Telegram secrets, the WHOOP app's credentials and the seed are project
+// shared variables, set in the dashboard (Project Settings > Shared Variables).
+// They never live in this repository.
 import { defineRailway, github, postgres, project, service } from "railway/iac";
 
 export default defineRailway((ctx) => {
@@ -26,6 +27,12 @@ export default defineRailway((ctx) => {
     TELEGRAM_ALLOWED_USER_ID: ctx.shared.TELEGRAM_ALLOWED_USER_ID,
     USER_TIMEZONE: "America/New_York",
     NIGHTLY_PING_TIME: "21:00",
+    // Optional. Until all three are set, WHOOP stays off and nothing else
+    // changes; a reference to an unset shared variable resolves to "".
+    // The cron refreshes tokens and syncs; the web service runs the callback.
+    WHOOP_CLIENT_ID: ctx.shared.WHOOP_CLIENT_ID,
+    WHOOP_CLIENT_SECRET: ctx.shared.WHOOP_CLIENT_SECRET,
+    WHOOP_REDIRECT_URI: ctx.shared.WHOOP_REDIRECT_URI,
   };
 
   const web = service("web", {
@@ -50,8 +57,9 @@ export default defineRailway((ctx) => {
     build: "npm run build",
     start: "npm run nightly-ping",
     deploy: {
-      // Every 15 minutes, in UTC. The job checks the local time in
-      // USER_TIMEZONE and sends at most one ping per local day.
+      // Every 15 minutes, in UTC. The nightly ping checks the local time in
+      // USER_TIMEZONE and sends at most one ping per local day; the WHOOP
+      // sync runs at most once per half hour.
       cronSchedule: "*/15 * * * *",
       // The next scheduled run is the retry.
       restartPolicyType: "NEVER",

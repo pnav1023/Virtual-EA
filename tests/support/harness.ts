@@ -8,6 +8,7 @@ import {
   type Db,
 } from "../../src/packages/store/index.js";
 import { resetForTests } from "../../src/packages/store/testing.js";
+import { createFakeWhoop } from "../../src/packages/whoop/fake.js";
 
 export const ALLOWED_USER_ID = 111222333;
 export const STRANGER_USER_ID = 999888777;
@@ -23,6 +24,13 @@ export const testConfig: Config = {
   telegramWebhookSecret: WEBHOOK_SECRET,
   timezone: "America/New_York",
   nightlyPingTime: "21:00",
+  whoop: {
+    app: {
+      clientId: "test-client-id",
+      clientSecret: "test-client-secret",
+      redirectUri: "https://ea.example.test/whoop/callback",
+    },
+  },
 };
 
 /** Wires a real test database and a fake Telegram into the app for each test. */
@@ -30,6 +38,7 @@ export function useHarness() {
   const ctx = {} as {
     db: Db;
     telegram: ReturnType<typeof createFakeTelegram>;
+    whoop: ReturnType<typeof createFakeWhoop>;
     app: ReturnType<typeof buildApp>;
     /** The app's clock. Tests set it before each request. */
     now: Date;
@@ -43,11 +52,13 @@ export function useHarness() {
   beforeEach(async () => {
     await resetForTests(ctx.db);
     ctx.telegram = createFakeTelegram();
+    ctx.whoop = createFakeWhoop();
     ctx.now = new Date("2026-12-14T04:30:00Z");
     ctx.app = buildApp({
       db: ctx.db,
       telegram: ctx.telegram,
       config: testConfig,
+      whoop: ctx.whoop,
       logger: false,
       now: () => ctx.now,
     });

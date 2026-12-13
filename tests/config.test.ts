@@ -34,6 +34,39 @@ describe("configuration", () => {
     expect(() => loadConfig(jobEnv)).toThrow(/TELEGRAM_WEBHOOK_SECRET/);
   });
 
+  it("leaves WHOOP off when its variables are unset or empty", () => {
+    expect(
+      loadJobConfig({
+        ...validEnv,
+        WHOOP_CLIENT_ID: "",
+        WHOOP_CLIENT_SECRET: "",
+      }).whoop
+    ).toEqual({
+      app: null,
+      missing: ["WHOOP_CLIENT_ID", "WHOOP_CLIENT_SECRET", "WHOOP_REDIRECT_URI"],
+    });
+  });
+
+  it("turns WHOOP on when all three variables are set", () => {
+    const env = {
+      ...validEnv,
+      WHOOP_CLIENT_ID: "id",
+      WHOOP_CLIENT_SECRET: "secret",
+      WHOOP_REDIRECT_URI: "https://ea.example.com/whoop/callback",
+    };
+
+    expect(loadConfig(env).whoop).toEqual({
+      app: {
+        clientId: "id",
+        clientSecret: "secret",
+        redirectUri: "https://ea.example.com/whoop/callback",
+      },
+    });
+    expect(() =>
+      loadConfig({ ...env, WHOOP_REDIRECT_URI: "http://ea.example.com/cb" })
+    ).toThrow(/WHOOP_REDIRECT_URI/);
+  });
+
   it("rejects an unknown timezone", () => {
     expect(() =>
       loadConfig({ ...validEnv, USER_TIMEZONE: "Mars/Olympus" })
