@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { applySeed, parseSeed } from "../src/packages/goals/seed.js";
 import { runNightlyPing } from "../src/packages/jobs/index.js";
 import { listAuditEvents } from "../src/packages/store/testing.js";
 import { ALLOWED_USER_ID, testConfig, useHarness } from "./support/harness.js";
@@ -73,6 +75,29 @@ describe("nightly ping", () => {
         details: { kind: "nightly_ping", localDate: "2026-12-13" },
       },
     ]);
+  });
+
+  it("uses the timezone and review time from applied settings", async () => {
+    const seed = parseSeed(
+      readFileSync(new URL("../seed/example.yaml", import.meta.url), "utf8")
+    );
+    if (!seed.ok) throw new Error(seed.errors.join("\n"));
+    const { settings } = seed.config;
+    await applySeed(ctx.db, ALLOWED_USER_ID, {
+      ...seed.config,
+      settings: {
+        ...settings,
+        timezone: "America/Chicago",
+        reviewTime: "22:00",
+      },
+    });
+
+    // 21:05 CST: past the environment's 21:00, before the stored 22:00.
+    await run("2026-12-14T03:05:00Z");
+    expect(ctx.telegram.sent).toEqual([]);
+
+    await run("2026-12-14T04:05:00Z");
+    expect(ctx.telegram.sent).toHaveLength(1);
   });
 
   it("tries again on the next run if sending fails", async () => {
