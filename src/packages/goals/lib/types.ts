@@ -17,19 +17,17 @@ export type EnergyLevel = (typeof ENERGY_LEVELS)[number];
 
 export type TimeWindow = { start: LocalTime; end: LocalTime };
 
-/** A protected daily block (Sleep or a meal) that is never planned below its minimum. */
+/**
+ * A protected daily block (Sleep or a meal) that is never planned below its
+ * minimum. With no window, the planner chooses when it happens.
+ */
 export type ProtectedBlock = {
-  window: TimeWindow;
+  window: TimeWindow | null;
   durationMinutes: number;
   minimumMinutes: number;
 };
 
-/** A meal with no window is placed by the planner. */
-export type Meal = Omit<ProtectedBlock, "window"> & {
-  key: string;
-  label: string;
-  window: TimeWindow | null;
-};
+export type Meal = ProtectedBlock & { key: string; label: string };
 
 export type Settings = {
   timezone: string;

@@ -90,6 +90,7 @@ it("describes limits, weekly averages and meals without windows", async () => {
   await applySeed(ctx.db, ALLOWED_USER_ID, {
     settings: {
       ...settings,
+      sleep: { ...settings.sleep, window: null },
       meals: [{ ...settings.meals[0]!, window: null }],
     },
     templates: [],
@@ -134,7 +135,11 @@ it("describes limits, weekly averages and meals without windows", async () => {
       "2. Calories: at most 1,750 kcal a day (priority 1)",
     ].join("\n")
   );
-  expect(await send("/settings")).toContain(
+  const settingsReply = await send("/settings");
+  expect(settingsReply).toContain(
+    "Sleep: placed by the planner, 8 h planned, never under 7 h"
+  );
+  expect(settingsReply).toContain(
     "Breakfast: placed by the planner, 30 min planned, never under 15 min"
   );
 });

@@ -193,6 +193,20 @@ describe("parsing a seed file", () => {
     ]);
   });
 
+  it("lets the planner choose when to sleep when there is no window", () => {
+    const seed = minimalSeed();
+    const { window: _omit, ...sleep } = seed.settings.sleep;
+    const result = parseSeed(
+      stringify({ ...seed, settings: { ...seed.settings, sleep } })
+    );
+
+    expect(result.ok && result.config.settings.sleep).toEqual({
+      window: null,
+      durationMinutes: 480,
+      minimumMinutes: 420,
+    });
+  });
+
   it("lets the planner place meals that have no window", () => {
     const seed = minimalSeed();
     const { window: _omit, ...lunch } = seed.settings.meals[0]!;

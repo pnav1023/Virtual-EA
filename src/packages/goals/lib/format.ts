@@ -2,7 +2,6 @@ import {
   WEEKDAYS,
   type CurrentGoalConfig,
   type Goal,
-  type Meal,
   type ProtectedBlock,
   type SpreadingRules,
 } from "./types.js";
@@ -101,7 +100,7 @@ function describeRules(rules: SpreadingRules): string {
   return parts.join("; ");
 }
 
-function describeProtected(block: ProtectedBlock | Meal): string {
+function describeProtected(block: ProtectedBlock): string {
   const where = block.window
     ? `between ${block.window.start} and ${block.window.end}`
     : "placed by the planner";

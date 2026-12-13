@@ -30,21 +30,22 @@ const weekdays = z.array(z.enum(WEEKDAYS)).min(1, { error: "can't be empty" });
 
 const windowSchema = z.strictObject({ start: localTime, end: localTime });
 
+// Without a window, the planner chooses when the block happens.
 const protectedBlockFields = {
-  window: windowSchema,
+  window: windowSchema.optional(),
   duration_minutes: minutes,
   minimum_minutes: minutes,
 };
 
 type RawProtectedBlock = {
-  window: { start: string; end: string };
+  window?: { start: string; end: string };
   duration_minutes: number;
   minimum_minutes: number;
 };
 
 function toProtectedBlock(b: RawProtectedBlock): ProtectedBlock {
   return {
-    window: b.window,
+    window: b.window ?? null,
     durationMinutes: b.duration_minutes,
     minimumMinutes: b.minimum_minutes,
   };
@@ -54,6 +55,7 @@ const sleepSchema = z
   .strictObject(protectedBlockFields)
   .superRefine((b, ctx) => {
     checkMinimum(b, ctx);
+    if (!b.window) return;
     // Sleep usually crosses midnight, so the window wraps.
     const length =
       (toMinutes(b.window.end) - toMinutes(b.window.start) + 1440) % 1440;
@@ -69,12 +71,7 @@ const sleepSchema = z
   .transform(toProtectedBlock);
 
 const mealSchema = z
-  .strictObject({
-    key,
-    label,
-    ...protectedBlockFields,
-    window: windowSchema.optional(),
-  })
+  .strictObject({ key, label, ...protectedBlockFields })
   .superRefine((m, ctx) => {
     checkMinimum(m, ctx);
     if (m.window) {
@@ -90,9 +87,7 @@ const mealSchema = z
   .transform((m): Meal => ({
     key: m.key,
     label: m.label,
-    window: m.window ?? null,
-    durationMinutes: m.duration_minutes,
-    minimumMinutes: m.minimum_minutes,
+    ...toProtectedBlock(m),
   }));
 
 const DEFAULT_MEALS = [

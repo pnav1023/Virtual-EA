@@ -18,8 +18,9 @@ settings:
   review_time: "21:00" # when the nightly review happens
   transition_minutes: 10 # gap left between blocks
   sleep:
-    # The Sleep block is placed inside this window (it may cross midnight),
-    # is never split, and is never planned shorter than minimum_minutes.
+    # The Sleep block is never split and never planned shorter than
+    # minimum_minutes. The window (it may cross midnight) is optional: leave
+    # it out and the planner chooses when you sleep.
     window: { start: "22:30", end: "08:00" }
     duration_minutes: 480
     minimum_minutes: 420
