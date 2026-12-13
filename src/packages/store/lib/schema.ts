@@ -66,6 +66,30 @@ export interface ConfigItemVersionsTable {
   created_at: CreatedAt;
 }
 
+export type PlanKind = "day";
+
+export interface PlansTable {
+  id: Generated<number>;
+  user_id: number;
+  kind: PlanKind;
+  /** YYYY-MM-DD; read back as a string, never as a Date. */
+  start_date: ColumnType<string, string, never>;
+  created_at: CreatedAt;
+}
+
+export interface PlanRevisionsTable {
+  id: Generated<number>;
+  plan_id: number;
+  number: number;
+  parent_id: number | null;
+  trigger: string;
+  actor: Actor;
+  blocks: JSONColumnType<unknown[]>;
+  shortfalls: JSONColumnType<unknown[]>;
+  inputs: JSONColumnType<Record<string, unknown>>;
+  created_at: CreatedAt;
+}
+
 export interface Database {
   users: UsersTable;
   telegram_updates: TelegramUpdatesTable;
@@ -74,4 +98,6 @@ export interface Database {
   job_runs: JobRunsTable;
   config_items: ConfigItemsTable;
   config_item_versions: ConfigItemVersionsTable;
+  plans: PlansTable;
+  plan_revisions: PlanRevisionsTable;
 }

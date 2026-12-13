@@ -2,7 +2,7 @@
 
 An AI personal executive assistant that turns your explicitly defined goals into a realistic daily schedule, adapts it when life changes, and learns from end-of-day reflection.
 
-Today it is a walking skeleton: a private Telegram bot that echoes your messages, stores them with an audit trail, and sends a nightly ping. It runs on Railway with a Postgres database.
+Today it is a private Telegram bot that keeps your goals and settings, plans your day across all 24 hours (`/today`), stores every plan as an immutable revision with an audit trail, and sends a nightly ping. It runs on Railway with a Postgres database.
 
 ## Set up the bot and deploy (one time)
 
@@ -135,11 +135,17 @@ This repository is public, so **don't commit your own seed**. `seed/*.yaml` othe
 
    It prints what changed, such as `goals updated: zone-two`, or `Nothing changed.` Avoid `railway run` here: it runs on your machine, where the database's private address isn't reachable.
 
-5. Send the bot `/goals` and `/settings` to see what it understood.
+5. Send the bot `/goals` and `/settings` to see what it understood, and `/today` for today's plan.
 
 To change something later, update the variable, deploy, and run step 4 again. The seed describes everything: a changed goal, template or setting gets a new version (earlier periods keep the old one), and a goal or template you remove from the seed is archived, not deleted. Keys (`key: zone-two`) identify things across versions, so renaming a key archives the old one and creates a new one.
 
 `seed:check` and `seed:apply` take a file path, `-` for standard input, or no argument to read `SEED_YAML` or `SEED_YAML_BASE64`.
+
+## Today's plan
+
+`/today` shows the day hour by hour: last night's Sleep, meals, activities for daily goals that have activity templates, and tonight's Sleep, then the one thing to do next. The first `/today` of a day plans it from that moment and stores the plan as revision 1 (actor: assistant); later `/today` messages show the stored plan. Quantity goals such as steps or nutrition are tracked, not scheduled, and weekly goals aren't planned yet. The placement rules (when Sleep and meals go without fixed times, how activities are chosen and what happens when something doesn't fit) are in [ADR 0005](docs/adr/0005-greedy-day-scheduler.md).
+
+After deploying a version that adds a command, run `npm run telegram:set-webhook` again (step 7) to refresh the bot's command menu.
 
 ## Development
 

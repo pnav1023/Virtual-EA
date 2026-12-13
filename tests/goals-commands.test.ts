@@ -176,6 +176,7 @@ describe("/help", () => {
   it.each(["/help", "/start"])("%s lists the commands", async (command) => {
     expect(await send(command)).toBe(
       [
+        "/today: today's plan, hour by hour",
         "/goals: your goals and how they're spread over the week",
         "/settings: timezone, review time, and sleep and meal minimums",
         "",

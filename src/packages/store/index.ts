@@ -13,6 +13,9 @@ export type Tx = Kysely<Database> | Transaction<Database>;
 // Postgres returns bigint (int8) as a string. Every bigint here is a row id or a
 // Telegram ID, and Telegram IDs fit in 52 bits, so numbers are safe.
 pg.types.setTypeParser(pg.types.builtins.INT8, (v) => Number(v));
+// A date column is a local calendar date; as a JS Date it would shift with the
+// server's timezone.
+pg.types.setTypeParser(pg.types.builtins.DATE, (v) => v);
 
 export function createDb(connectionString: string): Db {
   return new Kysely<Database>({

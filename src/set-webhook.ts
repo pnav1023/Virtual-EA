@@ -18,6 +18,7 @@ const admin = createTelegramAdmin(config.telegramBotToken);
 const url = `${baseUrl.replace(/\/$/, "")}/telegram/webhook`;
 await admin.setWebhook(url, config.telegramWebhookSecret);
 await admin.setCommands([
+  { command: "today", description: "Today's plan, hour by hour" },
   { command: "goals", description: "Your goals and how they're spread" },
   { command: "settings", description: "Timezone, review time, minimums" },
   { command: "help", description: "What the bot understands" },

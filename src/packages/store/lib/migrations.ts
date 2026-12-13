@@ -139,4 +139,73 @@ export const migrations: Record<string, Migration> = {
       await db.schema.dropTable("config_items").execute();
     },
   },
+
+  "0003_plan_revisions": {
+    async up(db: Kysely<unknown>) {
+      // One row per planned period. Every change to its plan appends a
+      // revision; revisions are never updated or deleted.
+      await db.schema
+        .createTable("plans")
+        .addColumn("id", "bigserial", (c) => c.primaryKey())
+        .addColumn("user_id", "bigint", (c) =>
+          c.notNull().references("users.id")
+        )
+        .addColumn("kind", "text", (c) =>
+          c.notNull().check(sql`kind in ('day')`)
+        )
+        .addColumn("start_date", "date", (c) => c.notNull())
+        .addColumn("created_at", "timestamptz", (c) =>
+          c.notNull().defaultTo(sql`now()`)
+        )
+        .addUniqueConstraint("plans_user_kind_start_date", [
+          "user_id",
+          "kind",
+          "start_date",
+        ])
+        .execute();
+
+      await db.schema
+        .createTable("plan_revisions")
+        .addColumn("id", "bigserial", (c) => c.primaryKey())
+        .addColumn("plan_id", "bigint", (c) =>
+          c.notNull().references("plans.id")
+        )
+        .addColumn("number", "integer", (c) => c.notNull())
+        .addColumn("parent_id", "bigint", (c) =>
+          c.references("plan_revisions.id")
+        )
+        .addColumn("trigger", "text", (c) => c.notNull())
+        .addColumn("actor", "text", (c) => c.notNull())
+        .addColumn("blocks", "jsonb", (c) => c.notNull())
+        .addColumn("shortfalls", "jsonb", (c) => c.notNull())
+        .addColumn("inputs", "jsonb", (c) => c.notNull())
+        .addColumn("created_at", "timestamptz", (c) =>
+          c.notNull().defaultTo(sql`now()`)
+        )
+        .addUniqueConstraint("plan_revisions_plan_number", [
+          "plan_id",
+          "number",
+        ])
+        .execute();
+
+      await sql`
+        create function reject_revision_change() returns trigger
+        language plpgsql as $$
+        begin
+          raise exception 'plan revisions are immutable';
+        end;
+        $$
+      `.execute(db);
+      await sql`
+        create trigger plan_revisions_immutable
+        before update or delete on plan_revisions
+        for each row execute function reject_revision_change()
+      `.execute(db);
+    },
+    async down(db: Kysely<unknown>) {
+      await db.schema.dropTable("plan_revisions").execute();
+      await db.schema.dropTable("plans").execute();
+      await sql`drop function reject_revision_change`.execute(db);
+    },
+  },
 };
