@@ -90,4 +90,53 @@ export const migrations: Record<string, Migration> = {
       }
     },
   },
+
+  "0002_goals_and_settings": {
+    async up(db: Kysely<unknown>) {
+      // One row per setting group, goal or activity template; its key never
+      // changes. Each change appends a version, so history is never rewritten.
+      await db.schema
+        .createTable("config_items")
+        .addColumn("id", "bigserial", (c) => c.primaryKey())
+        .addColumn("user_id", "bigint", (c) =>
+          c.notNull().references("users.id")
+        )
+        .addColumn("kind", "text", (c) =>
+          c.notNull().check(sql`kind in ('settings', 'goal', 'template')`)
+        )
+        .addColumn("key", "text", (c) => c.notNull())
+        .addColumn("created_at", "timestamptz", (c) =>
+          c.notNull().defaultTo(sql`now()`)
+        )
+        .addUniqueConstraint("config_items_user_kind_key", [
+          "user_id",
+          "kind",
+          "key",
+        ])
+        .execute();
+
+      await db.schema
+        .createTable("config_item_versions")
+        .addColumn("id", "bigserial", (c) => c.primaryKey())
+        .addColumn("item_id", "bigint", (c) =>
+          c.notNull().references("config_items.id")
+        )
+        .addColumn("version", "integer", (c) => c.notNull())
+        .addColumn("body", "jsonb", (c) => c.notNull())
+        .addColumn("archived", "boolean", (c) => c.notNull().defaultTo(false))
+        .addColumn("actor", "text", (c) => c.notNull())
+        .addColumn("created_at", "timestamptz", (c) =>
+          c.notNull().defaultTo(sql`now()`)
+        )
+        .addUniqueConstraint("config_item_versions_item_version", [
+          "item_id",
+          "version",
+        ])
+        .execute();
+    },
+    async down(db: Kysely<unknown>) {
+      await db.schema.dropTable("config_item_versions").execute();
+      await db.schema.dropTable("config_items").execute();
+    },
+  },
 };
