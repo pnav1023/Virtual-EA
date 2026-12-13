@@ -1,0 +1,60 @@
+// Railway Infrastructure as Code: https://docs.railway.com/infrastructure-as-code
+// Preview with `railway config plan`, apply with `railway config apply`.
+//
+// This file describes the whole project: a resource missing from it is deleted
+// on the next apply. Railway does not read it during deploys, so changes here
+// only take effect when someone runs `railway config apply`.
+//
+// The Telegram secrets are project shared variables, set in the dashboard
+// (Project Settings > Shared Variables). They never live in this repository.
+import { defineRailway, github, postgres, project, service } from "railway/iac";
+
+export default defineRailway((ctx) => {
+  const db = postgres("postgres");
+
+  // Railpack builds both services: it reads the Node version from
+  // .node-version and installs devDependencies, which the build needs.
+  const source = github("pnav1023/Virtual-EA", {
+    branch: "main",
+    // Deploy a push only after its GitHub checks pass.
+    checkSuites: true,
+  });
+
+  const settings = {
+    DATABASE_URL: db.env.DATABASE_URL,
+    TELEGRAM_BOT_TOKEN: ctx.shared.TELEGRAM_BOT_TOKEN,
+    TELEGRAM_ALLOWED_USER_ID: ctx.shared.TELEGRAM_ALLOWED_USER_ID,
+    USER_TIMEZONE: "America/New_York",
+    NIGHTLY_PING_TIME: "21:00",
+  };
+
+  const web = service("web", {
+    source,
+    build: "npm run build",
+    preDeploy: "npm run migrate",
+    start: "npm start",
+    healthcheck: "/health",
+    env: {
+      ...settings,
+      TELEGRAM_WEBHOOK_SECRET: ctx.shared.TELEGRAM_WEBHOOK_SECRET,
+    },
+  });
+
+  const nightlyPing = service("nightly-ping", {
+    source,
+    build: "npm run build",
+    start: "npm run nightly-ping",
+    deploy: {
+      // Every 15 minutes, in UTC. The job checks the local time in
+      // USER_TIMEZONE and sends at most one ping per local day.
+      cronSchedule: "*/15 * * * *",
+      // The next scheduled run is the retry.
+      restartPolicyType: "NEVER",
+    },
+    env: settings,
+  });
+
+  return project("virtual-ea", {
+    resources: [web, nightlyPing, db],
+  });
+});
