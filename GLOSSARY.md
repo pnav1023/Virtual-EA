@@ -112,6 +112,13 @@ _Avoid_: override
 **Fixed commitment**:
 An event on one of his other calendars. Read, never changed.
 
+**Replan**:
+Making a new **Revision** for the rest of the **Week**.
+_Avoid_: goal edit
+
+**Actor**:
+Who made a change: the assistant, him by message, him by calendar edit, or him through the **Seed file**.
+
 ## Calendar
 
 **Managed calendar**:
@@ -127,13 +134,6 @@ _Avoid_: export
 
 **Sync status**:
 Where one **Calendar event** stands: synced, pending, retrying (with a retry time) or lapsed (it started before Google accepted the change).
-
-**Replan**:
-Making a new **Revision** for the rest of the **Week**.
-_Avoid_: goal edit
-
-**Actor**:
-Who made a change: the assistant, him by message, him by calendar edit, or him through the **Seed file**.
 
 ## Days and evidence
 

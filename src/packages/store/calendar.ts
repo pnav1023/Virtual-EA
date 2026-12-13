@@ -275,12 +275,13 @@ export async function lockDueCalendarEvent(
 export async function markCalendarEventSynced(
   tx: Tx,
   id: number,
-  synced: { hash: string | null; startsAt: Date | null },
+  synced: { eventId: string; hash: string | null; startsAt: Date | null },
   now: Date
 ): Promise<void> {
   await tx
     .updateTable("calendar_events")
     .set({
+      event_id: synced.eventId,
       synced_hash: synced.hash,
       synced_starts_at: synced.startsAt,
       state: "synced",
@@ -312,21 +313,30 @@ export async function markCalendarEventFailed(
     .execute();
 }
 
+/** `cleared`: the event was removed from the calendar too. */
 export async function markCalendarEventLapsed(
   tx: Tx,
   id: number,
+  { cleared }: { cleared: boolean },
   now: Date
 ): Promise<void> {
   await tx
     .updateTable("calendar_events")
-    .set({ state: "lapsed", next_attempt_at: null, updated_at: now })
+    .set({
+      state: "lapsed",
+      next_attempt_at: null,
+      ...(cleared ? { synced_hash: null, synced_starts_at: null } : {}),
+      updated_at: now,
+    })
     .where("id", "=", id)
     .execute();
 }
 
 /**
- * After the managed calendar was replaced, nothing is on it: every future
- * event is pushed again, and elapsed ones are left alone.
+ * Pushes every future event again, e.g. after a reconnect that may be to
+ * another Google account. Where the calendar already has them, nothing
+ * changes. `synced_starts_at` is kept, so an event that has started is still
+ * never moved.
  */
 export async function resetCalendarEvents(
   tx: Tx,
@@ -337,17 +347,15 @@ export async function resetCalendarEvents(
     .updateTable("calendar_events")
     .set({
       synced_hash: null,
-      synced_starts_at: null,
-      state: sql`case
-        when body_hash is null then 'synced'
-        when starts_at > ${now} then 'pending'
-        else 'lapsed' end`,
+      state: "pending",
       attempts: 0,
-      next_attempt_at: sql`case when body_hash is not null and starts_at > ${now} then ${now}::timestamptz end`,
+      next_attempt_at: now,
       last_error: null,
       updated_at: now,
     })
     .where("user_id", "=", userId)
+    .where("body_hash", "is not", null)
+    .where("starts_at", ">", now)
     .execute();
 }
 

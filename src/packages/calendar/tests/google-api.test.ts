@@ -100,6 +100,17 @@ describe("Google Calendar adapter", () => {
     expect(calls[0]!.url).toBe("https://oauth2.googleapis.com/token");
   });
 
+  it("tells a bad client apart from revoked consent", async () => {
+    const { client } = stubFetch([401, { error: "invalid_client" }]);
+
+    const error = await client.refresh("r1").catch((e: unknown) => e);
+    expect(error).not.toBeInstanceOf(GoogleAuthError);
+    expect(error).toMatchObject({
+      status: 401,
+      message: "token refresh: invalid_client",
+    });
+  });
+
   it("reports a revoked refresh token as an auth error, with Google's code only", async () => {
     const { client } = stubFetch([
       400,
@@ -138,7 +149,6 @@ describe("Google Calendar adapter", () => {
   it("sorts failures into a gone calendar, an auth error and a retryable error", async () => {
     const { client } = stubFetch(
       [404],
-      [403, { error: { errors: [{ reason: "forbidden" }] } }],
       [401],
       [503],
       [429],
@@ -147,8 +157,6 @@ describe("Google Calendar adapter", () => {
     const put = () =>
       client.putEvent("tok", "cal", "abc123", event).catch((e: unknown) => e);
 
-    expect(await put()).toBeInstanceOf(CalendarNotFoundError);
-    // Another account's calendar.
     expect(await put()).toBeInstanceOf(CalendarNotFoundError);
     expect(await put()).toBeInstanceOf(GoogleAuthError);
     expect(await put()).toMatchObject({ status: 503 });

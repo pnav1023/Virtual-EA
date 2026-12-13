@@ -1,4 +1,6 @@
 import type { TokenCipher } from "../../encryption/index.js";
+import type { TelegramClient } from "../../messaging/index.js";
+import type { Db } from "../../store/index.js";
 
 /** The OAuth client registered in Google Cloud. */
 export type GoogleApp = {
@@ -70,3 +72,12 @@ export interface GoogleCalendarClient {
 export type CalendarSetup =
   | { ready: true; google: GoogleCalendarClient; cipher: TokenCipher }
   | { ready: false; missing: string[] };
+
+/** What connecting and publishing need. */
+export type CalendarDeps = {
+  db: Db;
+  google: GoogleCalendarClient;
+  cipher: TokenCipher;
+  telegram: TelegramClient;
+  telegramUserId: number;
+};

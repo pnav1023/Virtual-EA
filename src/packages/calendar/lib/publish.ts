@@ -1,7 +1,5 @@
 import { createHash } from "node:crypto";
-import type { TokenCipher } from "../../encryption/index.js";
-import { loadGoalConfig } from "../../goals/index.js";
-import type { TelegramClient } from "../../messaging/index.js";
+import { loadGoalConfig, type CurrentGoalConfig } from "../../goals/index.js";
 import type { PlanBlock } from "../../planning/index.js";
 import { upcomingBlocks } from "../../plans/index.js";
 import {
@@ -9,7 +7,6 @@ import {
   ensureUser,
   inTransaction,
   recordOutboundMessage,
-  type Db,
   type Tx,
 } from "../../store/index.js";
 import {
@@ -31,6 +28,7 @@ import {
   CalendarApiError,
   CalendarNotFoundError,
   GoogleAuthError,
+  type CalendarDeps,
   type CalendarEvent,
   type GoogleCalendarClient,
 } from "./types.js";
@@ -39,14 +37,6 @@ import {
 export const NOTICE_AFTER_ATTEMPTS = 2;
 const RETRY_BASE_MS = 10 * 60_000;
 const RETRY_MAX_MS = 6 * 60 * 60_000;
-
-export type CalendarSyncDeps = {
-  db: Db;
-  google: GoogleCalendarClient;
-  cipher: TokenCipher;
-  telegram: TelegramClient;
-  telegramUserId: number;
-};
 
 export type CalendarSyncOutcome =
   "not_connected" | "needs_reconnect" | "no_settings" | "synced" | "incomplete";
@@ -71,7 +61,7 @@ const incompleteText = (waiting: number) =>
  * backoff on later runs, and he is told once per outage.
  */
 export async function runCalendarSync(
-  deps: CalendarSyncDeps,
+  deps: CalendarDeps,
   now: Date
 ): Promise<CalendarSyncOutcome> {
   const userId = await inTransaction(deps.db, (tx) =>
@@ -126,7 +116,7 @@ export async function runCalendarSync(
 async function stagePlan(
   tx: Tx,
   userId: number,
-  config: NonNullable<Awaited<ReturnType<typeof loadGoalConfig>>>,
+  config: CurrentGoalConfig,
   now: Date
 ): Promise<void> {
   const timeZone = config.settings.timezone;
@@ -173,7 +163,7 @@ async function stagePlan(
         body: null,
         bodyHash: null,
         startsAt: null,
-        state: row.syncedHash === null ? "synced" : "pending",
+        state: row.syncedStartsAt === null ? "synced" : "pending",
       },
       now
     );
@@ -189,8 +179,10 @@ type PushCounts = {
   skipped: number;
 };
 
+type Access = { token: string; calendarId: string };
+
 async function pushDue(
-  deps: CalendarSyncDeps,
+  deps: CalendarDeps,
   userId: number,
   timeZone: string,
   now: Date
@@ -218,12 +210,7 @@ async function pushDue(
     } catch (error) {
       if (!(error instanceof CalendarApiError)) throw error;
       // Google is unreachable: every due event counts one failed attempt.
-      for (const id of ids) {
-        const result = await attempt(deps, id, now, () => {
-          throw error;
-        });
-        counts[result]++;
-      }
+      for (const id of ids) counts[await failDue(deps, id, error, now)]++;
       break;
     }
     if (access.kind === "not_connected") break;
@@ -237,23 +224,7 @@ async function pushDue(
     }
 
     try {
-      for (const id of ids) {
-        const result = await attempt(deps, id, now, (row) =>
-          row.body
-            ? deps.google.putEvent(
-                access.token,
-                access.calendarId,
-                row.eventId,
-                parse(row.body)
-              )
-            : deps.google.deleteEvent(
-                access.token,
-                access.calendarId,
-                row.eventId
-              )
-        );
-        counts[result]++;
-      }
+      for (const id of ids) counts[await pushOne(deps, access, id, now)]++;
       break;
     } catch (error) {
       if (error instanceof GoogleAuthError) {
@@ -279,54 +250,125 @@ async function pushDue(
 }
 
 /**
- * Pushes one event under its row lock. Auth and missing-calendar errors
- * abort the whole pass; anything else schedules a retry.
+ * Pushes one due event under its row lock. Auth and missing-calendar errors
+ * abort the whole pass; a failed call schedules a retry.
  */
-async function attempt(
-  deps: CalendarSyncDeps,
+async function pushOne(
+  deps: CalendarDeps,
+  access: Access,
   id: number,
-  now: Date,
-  push: (row: CalendarEventRow) => Promise<void>
+  now: Date
 ): Promise<keyof PushCounts> {
   return inTransaction(deps.db, async (tx) => {
     const row = await lockDueCalendarEvent(tx, id, now);
     if (!row) return "skipped";
-    const elapsed = (d: Date | null) =>
-      d !== null && d.getTime() <= now.getTime();
-    if (elapsed(row.startsAt) || elapsed(row.syncedStartsAt)) {
-      await markCalendarEventLapsed(tx, id, now);
-      return "lapsed";
-    }
+    let change;
     try {
-      await push(row);
+      change = await applyChange(deps.google, access, row, now);
     } catch (error) {
       if (!(error instanceof CalendarApiError)) throw error;
-      const attempts = row.attempts + 1;
-      const delay = Math.min(RETRY_BASE_MS * 2 ** (attempts - 1), RETRY_MAX_MS);
-      await markCalendarEventFailed(
-        tx,
-        id,
-        {
-          attempts,
-          nextAttemptAt: new Date(now.getTime() + delay),
-          error: (error as Error).message.slice(0, 200),
-        },
-        now
-      );
+      await recordFailure(tx, row, error, now);
       return "failed";
     }
-    await markCalendarEventSynced(
-      tx,
-      id,
-      { hash: row.bodyHash, startsAt: row.startsAt },
-      now
-    );
-    return row.body ? "upserted" : "deleted";
+    if (change.result === "lapsed") {
+      await markCalendarEventLapsed(tx, id, { cleared: change.cleared }, now);
+    } else {
+      await markCalendarEventSynced(tx, id, change.synced, now);
+    }
+    return change.result;
   });
 }
 
+type Change =
+  | {
+      result: "upserted" | "deleted";
+      synced: { eventId: string; hash: string | null; startsAt: Date | null };
+    }
+  | { result: "lapsed"; cleared: boolean };
+
+/**
+ * Makes Google match one row without touching anything that has started: a
+ * started event stays as it is, and a block whose start passed before Google
+ * accepted it is not added in the past.
+ */
+async function applyChange(
+  google: GoogleCalendarClient,
+  { token, calendarId }: Access,
+  row: CalendarEventRow,
+  now: Date
+): Promise<Change> {
+  const started = (d: Date | null) =>
+    d !== null && d.getTime() <= now.getTime();
+  const onCalendar = row.syncedStartsAt !== null;
+
+  if (!row.body) {
+    if (started(row.syncedStartsAt))
+      return { result: "lapsed", cleared: false };
+    await google.deleteEvent(token, calendarId, row.eventId);
+    return {
+      result: "deleted",
+      synced: { eventId: row.eventId, hash: null, startsAt: null },
+    };
+  }
+
+  const event = parse(row.body);
+  if (started(event.start)) {
+    // Too late to add; an older copy still ahead would mislead, so it goes.
+    if (onCalendar && !started(row.syncedStartsAt)) {
+      await google.deleteEvent(token, calendarId, row.eventId);
+      return { result: "lapsed", cleared: true };
+    }
+    return { result: "lapsed", cleared: false };
+  }
+  // The copy on the calendar has started, so it stays as it was and the
+  // block's new time gets an event of its own.
+  const eventId = started(row.syncedStartsAt)
+    ? eventIdFor(`${row.blockId}|${event.start.toISOString()}`)
+    : row.eventId;
+  await google.putEvent(token, calendarId, eventId, event);
+  return {
+    result: "upserted",
+    synced: { eventId, hash: row.bodyHash, startsAt: event.start },
+  };
+}
+
+/** Counts one failed attempt for a due event that Google couldn't be reached for. */
+async function failDue(
+  deps: CalendarDeps,
+  id: number,
+  error: CalendarApiError,
+  now: Date
+): Promise<keyof PushCounts> {
+  return inTransaction(deps.db, async (tx) => {
+    const row = await lockDueCalendarEvent(tx, id, now);
+    if (!row) return "skipped";
+    await recordFailure(tx, row, error, now);
+    return "failed";
+  });
+}
+
+async function recordFailure(
+  tx: Tx,
+  row: CalendarEventRow,
+  error: CalendarApiError,
+  now: Date
+): Promise<void> {
+  const attempts = row.attempts + 1;
+  const delay = Math.min(RETRY_BASE_MS * 2 ** (attempts - 1), RETRY_MAX_MS);
+  await markCalendarEventFailed(
+    tx,
+    row.id,
+    {
+      attempts,
+      nextAttemptAt: new Date(now.getTime() + delay),
+      error: error.message.slice(0, 200),
+    },
+    now
+  );
+}
+
 async function notify(
-  deps: CalendarSyncDeps,
+  deps: CalendarDeps,
   tx: Tx,
   userId: number,
   text: string,
@@ -357,7 +399,16 @@ function toEvent(
   };
 }
 
-function serialize(e: CalendarEvent): Record<string, unknown> {
+/** A calendar event as stored in `calendar_events.body`. */
+type StoredEventBody = {
+  summary: string;
+  description: string | null;
+  start: string;
+  end: string;
+  timeZone: string;
+};
+
+function serialize(e: CalendarEvent): StoredEventBody {
   return {
     summary: e.summary,
     description: e.description,
@@ -367,17 +418,13 @@ function serialize(e: CalendarEvent): Record<string, unknown> {
   };
 }
 
-function parse(body: Record<string, unknown>): CalendarEvent {
-  return {
-    summary: body.summary as string,
-    description: body.description as string | null,
-    start: new Date(body.start as string),
-    end: new Date(body.end as string),
-    timeZone: body.timeZone as string,
-  };
+function parse(stored: Record<string, unknown>): CalendarEvent {
+  // Only `serialize` writes this column.
+  const body = stored as StoredEventBody;
+  return { ...body, start: new Date(body.start), end: new Date(body.end) };
 }
 
-function hashOf(body: Record<string, unknown>): string {
+function hashOf(body: StoredEventBody): string {
   return createHash("sha256").update(JSON.stringify(body)).digest("hex");
 }
 

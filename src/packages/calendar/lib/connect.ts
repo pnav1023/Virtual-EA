@@ -1,11 +1,8 @@
 import { randomBytes } from "node:crypto";
-import type { TokenCipher } from "../../encryption/index.js";
-import type { TelegramClient } from "../../messaging/index.js";
 import {
   appendAudit,
   inTransaction,
   recordOutboundMessage,
-  type Db,
   type Tx,
 } from "../../store/index.js";
 import {
@@ -16,7 +13,11 @@ import {
 } from "../../store/calendar.js";
 import { CALENDAR_SCOPE } from "./google-api.js";
 import { sealTokens } from "./tokens.js";
-import { GoogleAuthError, type GoogleCalendarClient } from "./types.js";
+import {
+  GoogleAuthError,
+  type CalendarDeps,
+  type GoogleCalendarClient,
+} from "./types.js";
 
 const STATE_TTL_MS = 15 * 60_000;
 
@@ -36,14 +37,6 @@ export async function startCalendarConnect(
   return google.authorizeUrl(state);
 }
 
-export type CalendarConnectDeps = {
-  db: Db;
-  google: GoogleCalendarClient;
-  cipher: TokenCipher;
-  telegram: TelegramClient;
-  telegramUserId: number;
-};
-
 export type CalendarConnectOutcome =
   "connected" | "invalid_state" | "denied" | "code_rejected" | "missing_scope";
 
@@ -58,7 +51,7 @@ const CONNECTED_TEXT = [
  * are stored sealed.
  */
 export async function completeCalendarConnect(
-  deps: CalendarConnectDeps,
+  deps: CalendarDeps,
   query: { code?: string; state?: string; error?: string },
   now: Date
 ): Promise<CalendarConnectOutcome> {

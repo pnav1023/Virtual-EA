@@ -264,6 +264,62 @@ describe("publishing the week to the managed calendar", () => {
     );
   });
 
+  describe("when an outage outlasts the start of a moved block", () => {
+    const weekdays = ["mon", "tue", "wed", "thu", "fri"] as const;
+    /** The strength template may only run in this window, so the week is replanned around it. */
+    async function moveSessionsTo(start: string, end: string) {
+      await applySeed(ctx.db, ALLOWED_USER_ID, {
+        ...config,
+        templates: config.templates.map((t) => ({
+          ...t,
+          windows: [{ start, end, days: [...weekdays] }],
+        })),
+      });
+      await replan(MONDAY_EARLY);
+    }
+    const circuits = () =>
+      managedEvents(ctx)
+        .filter((e) => e.summary === "Bodyweight circuit")
+        .map((e) => e.start.toISOString());
+
+    it("leaves the started event alone and adds the block at its new time", async () => {
+      await planTheWeek();
+      await sync(ctx, SUNDAY_NIGHT);
+      ctx.google.goDown();
+      await moveSessionsTo("17:00", "20:00");
+      await sync(ctx, MONDAY_EARLY);
+
+      // 12:30 IST: the old 12:00 slot has started; the new one hasn't.
+      ctx.google.restore();
+      expect(await sync(ctx, "2026-12-14T07:00:00Z")).toBe("synced");
+
+      expect(circuits()).toEqual([
+        "2026-12-14T06:30:00.000Z", // 12:00, as it was
+        "2026-12-14T11:30:00.000Z", // 17:00
+        "2026-12-18T11:30:00.000Z",
+      ]);
+    });
+
+    it("removes a copy still ahead when the new time has already passed", async () => {
+      await planTheWeek();
+      await sync(ctx, SUNDAY_NIGHT);
+      ctx.google.goDown();
+      await moveSessionsTo("08:00", "10:00");
+      await sync(ctx, MONDAY_EARLY);
+
+      // 11:00 IST: the new morning slot has passed, the old 12:00 copy hasn't.
+      ctx.google.restore();
+      expect(await sync(ctx, "2026-12-14T05:30:00Z")).toBe("synced");
+
+      expect(circuits()).toEqual(["2026-12-18T02:30:00.000Z"]);
+      expect(
+        (await listCalendarEvents(ctx.db, ALLOWED_USER_ID)).find((e) =>
+          e.blockId.startsWith("strength:1@2026-12-14")
+        )?.state
+      ).toBe("lapsed");
+    });
+  });
+
   it("refreshes an expired access token and keeps tokens encrypted at rest", async () => {
     await planTheWeek();
     await sync(ctx, SUNDAY_NIGHT);

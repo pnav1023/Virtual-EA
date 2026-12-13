@@ -60,12 +60,16 @@ export function createGoogleApi(
       },
       what
     );
-    // 400 is invalid_grant (revoked, expired or reused); 401 is a bad client.
-    if (res.status === 400 || res.status === 401) {
-      throw new GoogleAuthError(`${what}: ${await oauthError(res)}`);
+    if (!res.ok) {
+      const code = await oauthError(res);
+      // invalid_grant: the code or refresh token was revoked, expired or
+      // reused. Anything else, such as invalid_client, is a setup problem
+      // that reconnecting wouldn't fix.
+      if (code === "invalid_grant") {
+        throw new GoogleAuthError(`${what}: ${code}`);
+      }
+      throw new CalendarApiError(res.status, `${what}: ${code}`);
     }
-    if (!res.ok)
-      throw new CalendarApiError(res.status, `${what}: ${res.status}`);
     const body = (await res.json()) as {
       access_token: string;
       refresh_token?: string;
@@ -167,12 +171,8 @@ export function createGoogleApi(
         body
       );
       if (insert.ok) return;
-      // 403 without a rate-limit reason: the calendar belongs to another
-      // account, e.g. after he reconnected with a different one.
-      if (
-        insert.status === 404 ||
-        (insert.status === 403 && !(await isRateLimit(insert)))
-      ) {
+      // Also how Google answers for another account's calendar.
+      if (insert.status === 404) {
         throw new CalendarNotFoundError("the managed calendar is gone");
       }
       // 409: the id exists, possibly deleted. A full update replaces it and
@@ -209,25 +209,6 @@ function toGoogleEvent(e: CalendarEvent) {
     end: { dateTime: e.end.toISOString(), timeZone: e.timeZone },
     status: "confirmed",
   };
-}
-
-const RATE_LIMIT_REASONS = new Set([
-  "rateLimitExceeded",
-  "userRateLimitExceeded",
-  "quotaExceeded",
-  "dailyLimitExceeded",
-]);
-
-async function isRateLimit(res: Response): Promise<boolean> {
-  try {
-    const body = (await res.clone().json()) as {
-      error?: { errors?: { reason?: string }[] };
-    };
-    const reasons = body.error?.errors?.map((e) => e.reason) ?? [];
-    return reasons.some((r) => r !== undefined && RATE_LIMIT_REASONS.has(r));
-  } catch {
-    return false;
-  }
 }
 
 /** Google's error code only; its description can echo request details. */
