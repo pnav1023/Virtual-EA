@@ -1,0 +1,48 @@
+{
+  "name": "virtual-ea",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An AI personal executive assistant that turns your explicitly defined goals into a realistic daily schedule, adapts it when life changes, and learns from end-of-day reflection.",
+  "type": "module",
+  "engines": {
+    "node": ">=22 <23"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "migrate": "node dist/migrate.js",
+    "nightly-ping": "node dist/nightly-ping.js",
+    "telegram:set-webhook": "node dist/set-webhook.js",
+    "dev": "tsx watch src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . && prettier --check .",
+    "lint:boundaries": "depcruise src tests",
+    "test": "vitest run",
+    "check": "npm run lint && npm run typecheck && npm run lint:boundaries && npm run test",
+    "prepare": "husky"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pnav1023/Virtual-EA.git"
+  },
+  "dependencies": {
+    "fastify": "^5.12.9",
+    "kysely": "^0.29.9",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "dependency-cruiser": "^18.9.1",
+    "eslint": "^10.17.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}

@@ -2,6 +2,12 @@
 
 Project skills live in `.cursor/skills/`.
 
+## Codebase
+
+Packages are deep modules: see [src/packages/README.md](./src/packages/README.md) before adding or importing one.
+
+Run `npm run check` (lint, typecheck, module boundaries, tests) before pushing. Tests need a Postgres database at `DATABASE_URL` (default `postgres://postgres:postgres@localhost:5432/virtual_ea_test`).
+
 ## Agent skills
 
 ### Issue tracker
