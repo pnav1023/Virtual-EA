@@ -10,6 +10,7 @@
 #
 # Check a file without touching the database:  npm run seed:check -- my-seed.yaml
 # Apply it:                                    npm run seed:apply -- my-seed.yaml
+# With no path, both read the SEED_YAML (or SEED_YAML_BASE64) variable.
 
 settings:
   timezone: America/New_York

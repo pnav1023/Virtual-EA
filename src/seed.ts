@@ -1,11 +1,11 @@
-// Checks or applies a seed file (settings, goals and activity templates).
+// Checks or applies a seed (settings, goals and activity templates).
 //
 //   npm run seed:check -- path/to/seed.yaml   validates only; needs no database
 //   npm run seed:apply -- path/to/seed.yaml   validates, then applies
 //
-// Pass "-" as the path to read the seed from standard input. Applying needs
-// DATABASE_URL and TELEGRAM_ALLOWED_USER_ID, which the Render services have.
-import { readFileSync } from "node:fs";
+// Pass "-" as the path to read standard input, or no path to read the
+// SEED_YAML (raw) or SEED_YAML_BASE64 variable. Applying needs DATABASE_URL
+// and TELEGRAM_ALLOWED_USER_ID, which the web service has.
 import { z } from "zod";
 import {
   applySeed,
@@ -14,21 +14,31 @@ import {
   type SeedChanges,
 } from "./packages/goals/seed.js";
 import { createDb } from "./packages/store/index.js";
+import { readSeedSource } from "./seed-source.js";
 
 const [mode, path] = process.argv.slice(2);
-if ((mode !== "check" && mode !== "apply") || !path) {
-  console.error("Usage: node dist/seed.js <check|apply> <file|->");
+if (mode !== "check" && mode !== "apply") {
+  console.error("Usage: node dist/seed.js <check|apply> [file|-]");
   process.exit(2);
 }
 
-const parsed = parseSeed(readFileSync(path === "-" ? 0 : path, "utf8"));
+let source: ReturnType<typeof readSeedSource>;
+try {
+  source = readSeedSource(path, process.env);
+} catch (error) {
+  console.error((error as Error).message);
+  process.exit(2);
+}
+const parsed = parseSeed(source.text);
 if (!parsed.ok) {
-  console.error(`The seed file is invalid:\n- ${parsed.errors.join("\n- ")}`);
+  console.error(
+    `The seed from ${source.from} is invalid:\n- ${parsed.errors.join("\n- ")}`
+  );
   process.exit(1);
 }
 const { config } = parsed;
 console.log(
-  `Seed is valid: ${config.goals.length} goals, ${config.templates.length} activity templates, ${config.settings.meals.length} meals.`
+  `Seed from ${source.from} is valid: ${config.goals.length} goals, ${config.templates.length} activity templates, ${config.settings.meals.length} meals.`
 );
 
 if (mode === "apply") {
