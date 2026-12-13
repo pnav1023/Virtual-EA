@@ -26,7 +26,8 @@ export interface MessagesTable {
   created_at: CreatedAt;
 }
 
-export type Actor = "user_via_telegram" | "assistant" | "system";
+export type Actor =
+  "user_via_telegram" | "user_via_seed" | "assistant" | "system";
 
 export interface AuditEventsTable {
   id: Generated<number>;
@@ -45,10 +46,32 @@ export interface JobRunsTable {
   created_at: CreatedAt;
 }
 
+export type ConfigKind = "settings" | "goal" | "template";
+
+export interface ConfigItemsTable {
+  id: Generated<number>;
+  user_id: number;
+  kind: ConfigKind;
+  key: string;
+  created_at: CreatedAt;
+}
+
+export interface ConfigItemVersionsTable {
+  id: Generated<number>;
+  item_id: number;
+  version: number;
+  body: JSONColumnType<Record<string, unknown>>;
+  archived: boolean;
+  actor: Actor;
+  created_at: CreatedAt;
+}
+
 export interface Database {
   users: UsersTable;
   telegram_updates: TelegramUpdatesTable;
   messages: MessagesTable;
   audit_events: AuditEventsTable;
   job_runs: JobRunsTable;
+  config_items: ConfigItemsTable;
+  config_item_versions: ConfigItemVersionsTable;
 }

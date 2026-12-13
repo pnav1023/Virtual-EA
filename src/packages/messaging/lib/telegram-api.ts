@@ -36,6 +36,9 @@ export function createTelegramApi(botToken: string) {
         allowed_updates: ["message"],
       });
     },
+    async setCommands(commands: { command: string; description: string }[]) {
+      await call("setMyCommands", { commands });
+    },
     getWebhookInfo() {
       return call<{
         url: string;

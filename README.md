@@ -117,6 +117,30 @@ Messages from anyone else get no reply and aren't stored.
 | `USER_TIMEZONE`            | web, cron | Default `America/New_York`                                    |
 | `NIGHTLY_PING_TIME`        | web, cron | Default `21:00`                                               |
 
+## Goals and settings
+
+The bot keeps your settings (timezone, review time, sleep and meal minimums and optional windows), goals and activity templates, and shows them when you send `/goals` and `/settings`. They come from one YAML seed. [`seed/example.yaml`](seed/example.yaml) documents every field; its targets are placeholders. Once a seed is applied, its `timezone` and `review_time` replace `USER_TIMEZONE` and `NIGHTLY_PING_TIME` for the nightly ping.
+
+This repository is public, so **don't commit your own seed**. `seed/*.yaml` other than the example is git-ignored. Keep yours in a shared variable instead:
+
+1. Copy `seed/example.yaml` to `seed/mine.yaml` and edit it.
+2. Check it locally: `npm run build && npm run seed:check -- seed/mine.yaml`. Every problem is listed with where it is, for example `goals.zone-two.target: must be more than 0`.
+3. In the dashboard (`railway open`), go to **Project Settings > Shared Variables**, choose `production`, and add `SEED_YAML` with the file's contents pasted as-is. If newlines get mangled, add `SEED_YAML_BASE64` instead, with the output of `base64 < seed/mine.yaml | tr -d '\n'`, and change the reference in `.railway/railway.ts` to match. Deploy the staged change. The first time, also run `railway config apply` so the `web` service picks up the reference.
+4. Apply it from inside the running service, where `DATABASE_URL` and `TELEGRAM_ALLOWED_USER_ID` are already set:
+
+   ```bash
+   railway ssh --service web
+   npm run seed:apply
+   ```
+
+   It prints what changed, such as `goals updated: zone-two`, or `Nothing changed.` Avoid `railway run` here: it runs on your machine, where the database's private address isn't reachable.
+
+5. Send the bot `/goals` and `/settings` to see what it understood.
+
+To change something later, update the variable, deploy, and run step 4 again. The seed describes everything: a changed goal, template or setting gets a new version (earlier periods keep the old one), and a goal or template you remove from the seed is archived, not deleted. Keys (`key: zone-two`) identify things across versions, so renaming a key archives the old one and creates a new one.
+
+`seed:check` and `seed:apply` take a file path, `-` for standard input, or no argument to read `SEED_YAML` or `SEED_YAML_BASE64`.
+
 ## Development
 
 Needs Node 22 and Postgres.
@@ -135,3 +159,7 @@ Set `DATABASE_URL` to point tests at another database. Code layout and import ru
 | `npm run build`        | Compiles to `dist/`                          |
 | `npm run migrate`      | Applies database migrations                  |
 | `npm run nightly-ping` | Runs the nightly ping job once               |
+| `npm run seed:check`   | Validates a seed (no database needed)        |
+| `npm run seed:apply`   | Validates and applies a seed                 |
+
+Domain terms are defined in [GLOSSARY.md](GLOSSARY.md), and decisions are recorded in [docs/adr/](docs/adr/).

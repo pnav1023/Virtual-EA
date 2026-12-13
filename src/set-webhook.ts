@@ -1,5 +1,5 @@
-// Registers this service's webhook with Telegram. Run it inside the Railway web
-// service (`railway ssh`), where the bot token, the webhook secret and
+// Registers this service's webhook and command menu with Telegram. Run it
+// inside the Railway web service (`railway ssh`), where the bot token, the webhook secret and
 // RAILWAY_PUBLIC_DOMAIN are already set: `npm run telegram:set-webhook`.
 // Pass a base URL as the first argument to override RAILWAY_PUBLIC_DOMAIN.
 import { loadConfig } from "./config.js";
@@ -17,6 +17,11 @@ if (!baseUrl?.startsWith("https://")) {
 const admin = createTelegramAdmin(config.telegramBotToken);
 const url = `${baseUrl.replace(/\/$/, "")}/telegram/webhook`;
 await admin.setWebhook(url, config.telegramWebhookSecret);
+await admin.setCommands([
+  { command: "goals", description: "Your goals and how they're spread" },
+  { command: "settings", description: "Timezone, review time, minimums" },
+  { command: "help", description: "What the bot understands" },
+]);
 const info = await admin.getWebhookInfo();
 console.log(
   JSON.stringify(
