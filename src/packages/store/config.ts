@@ -49,6 +49,7 @@ export async function appendConfigVersion(
   const item = await tx
     .insertInto("config_items")
     .values({ user_id: entry.userId, kind: entry.kind, key: entry.key })
+    // A no-op update, so that returning("id") also yields an existing row.
     .onConflict((oc) =>
       oc.columns(["user_id", "kind", "key"]).doUpdateSet({ key: entry.key })
     )

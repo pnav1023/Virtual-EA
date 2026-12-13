@@ -175,6 +175,13 @@ const goalSchema = z
       });
     }
     const rules = g.spreading?.rules;
+    if (rules && rules.min_rest_days > 0 && (rules.max_per_day ?? 2) > 1) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["spreading", "rules", "max_per_day"],
+        message: "must be 1 when min_rest_days is set",
+      });
+    }
     if (g.measure === "sessions" && rules?.max_per_day !== undefined) {
       const capacity = rules.days.length * rules.max_per_day;
       if (g.target > capacity) {

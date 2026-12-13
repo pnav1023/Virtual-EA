@@ -52,7 +52,9 @@ goals:
     period: day
     target: 450
     priority: 1
-    templates: [] # planned through settings.sleep
+    # Hours actually asleep, from your reports. settings.sleep is the time
+    # planned in bed, which is usually longer.
+    templates: []
 
   - key: zone-two
     label: Zone 2 cardio
@@ -64,7 +66,7 @@ goals:
     # A weekly goal may say how sessions are spread over the week. The hint
     # is your own words; the rules are what the planner follows.
     spreading:
-      hint: Three sessions, never two days in a row, mornings if possible
+      hint: Never two days in a row, mornings if possible
       rules:
         days: [mon, tue, wed, thu, fri, sat, sun]
         min_rest_days: 1 # full days off between sessions

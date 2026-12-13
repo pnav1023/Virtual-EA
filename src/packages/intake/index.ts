@@ -88,17 +88,13 @@ async function replyTo(
   text: string | null
 ): Promise<{ text: string; kind: string }> {
   if (text === null) return { text: NON_TEXT_REPLY, kind: "echo" };
-  switch (commandName(text)) {
+  const command = commandName(text);
+  switch (command) {
     case "goals":
-      return {
-        text: formatGoals(await loadGoalConfig(tx, userId)),
-        kind: "goals",
-      };
-    case "settings":
-      return {
-        text: formatSettings(await loadGoalConfig(tx, userId)),
-        kind: "settings",
-      };
+    case "settings": {
+      const format = command === "goals" ? formatGoals : formatSettings;
+      return { text: format(await loadGoalConfig(tx, userId)), kind: command };
+    }
     case "help":
     case "start":
       return { text: HELP_TEXT, kind: "help" };

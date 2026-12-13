@@ -12,7 +12,7 @@ The file that describes all of his **Settings**, **Goals** and **Activity templa
 _Avoid_: config file, onboarding file
 
 **Version**:
-One immutable state of a setting group, **Goal** or **Activity template**. A change adds a version; earlier periods keep the version that was in force then.
+One immutable state of the **Settings**, a **Goal** or an **Activity template**. A change adds a version; earlier periods keep the version that was in force then.
 
 **Archived**:
 A **Goal** or **Activity template** no longer in use. Its history is kept.
@@ -76,7 +76,7 @@ _Avoid_: calendar (which only shows it)
 An immutable snapshot of the **Week plan**, recording its parent, its trigger and its **Actor**.
 
 **Plan block**:
-One placed **Activity template**, **Protected block** or meal in a **Revision**. It keeps its identity across **Revisions**.
+One placed **Activity template** or **Protected block** in a **Revision**. It keeps its identity across **Revisions**.
 _Avoid_: event (which is its calendar copy)
 
 **Lock**:

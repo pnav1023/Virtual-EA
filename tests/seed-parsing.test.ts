@@ -92,7 +92,7 @@ describe("parsing a seed file", () => {
       ["steps", "paused"],
     ]);
     expect(goals.find((g) => g.key === "zone-two")?.spreading).toEqual({
-      hint: "Three sessions, never two days in a row, mornings if possible",
+      hint: "Never two days in a row, mornings if possible",
       rules: {
         days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
         minRestDays: 1,
@@ -253,6 +253,14 @@ describe("parsing a seed file", () => {
           spreading: { rules: { days: ["mon", "wed"], max_per_day: 1 } },
         }),
       "goals.zone-two.target: 4 sessions can't fit on 2 allowed days at 1 a day",
+    ],
+    [
+      "rest days between sessions with several sessions a day",
+      (s) =>
+        Object.assign(s.goals[0]!, {
+          spreading: { rules: { min_rest_days: 1, max_per_day: 2 } },
+        }),
+      "goals.zone-two.spreading.rules.max_per_day: must be 1 when min_rest_days is set",
     ],
     [
       "a negative target",

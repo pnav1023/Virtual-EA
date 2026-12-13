@@ -53,7 +53,7 @@ export function formatSettings(config: CurrentGoalConfig | null): string {
     "",
     `Timezone: ${s.timezone}`,
     "Week: Monday to Sunday",
-    `Nightly review: ${s.reviewTime}`,
+    `Review time: ${s.reviewTime}`,
     `Gap between blocks: ${s.transitionMinutes} min`,
     "",
     `Sleep: ${describeProtected(s.sleep)}`,
