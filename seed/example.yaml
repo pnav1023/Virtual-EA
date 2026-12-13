@@ -1,0 +1,132 @@
+# Virtual EA seed file: your settings, goals and activity templates.
+#
+# This is an EXAMPLE. The targets below are placeholders, not recommendations.
+# Copy it, replace them with your own, and keep your copy out of this public
+# repository (see "Goals and settings" in the README).
+#
+# Times are 24-hour local times (HH:MM) in settings.timezone. Durations are in
+# minutes. Keys are short kebab-case names that never change: renaming a key
+# archives the old goal or template and creates a new one.
+#
+# Check a file without touching the database:  npm run seed:check -- my-seed.yaml
+# Apply it:                                    npm run seed:apply -- my-seed.yaml
+
+settings:
+  timezone: America/New_York
+  week_start: monday # the only supported value
+  review_time: "21:00" # when the nightly review happens
+  transition_minutes: 10 # gap left between blocks
+  sleep:
+    # The Sleep block is placed inside this window (it may cross midnight),
+    # is never split, and is never planned shorter than minimum_minutes.
+    window: { start: "22:30", end: "08:00" }
+    duration_minutes: 480
+    minimum_minutes: 420
+  meals:
+    - key: breakfast
+      label: Breakfast
+      window: { start: "07:00", end: "10:00" }
+      duration_minutes: 30
+      minimum_minutes: 15
+    - key: lunch
+      label: Lunch
+      window: { start: "12:00", end: "14:30" }
+      duration_minutes: 45
+      minimum_minutes: 30
+    - key: dinner
+      label: Dinner
+      window: { start: "18:00", end: "20:30" }
+      duration_minutes: 45
+      minimum_minutes: 30
+
+# Each goal has a measure:
+#   time      minutes; "did it" credits the planned length
+#   sessions  a count of sessions; "did it" credits one session
+#   quantity  anything else (set unit, e.g. steps); needs a reported number
+# period is day or week (Monday to Sunday). priority 1 is the highest.
+# status is active or paused; delete a goal from the file to archive it.
+goals:
+  - key: sleep
+    label: Sleep
+    measure: time
+    period: day
+    target: 450
+    priority: 1
+    templates: [] # planned through settings.sleep
+
+  - key: zone-two
+    label: Zone 2 cardio
+    measure: time
+    period: week
+    target: 150
+    priority: 2
+    templates: [brisk-walk, easy-bike]
+    # A weekly goal may say how sessions are spread over the week. The hint
+    # is your own words; the rules are what the planner follows.
+    spreading:
+      hint: Three sessions, never two days in a row, mornings if possible
+      rules:
+        days: [mon, tue, wed, thu, fri, sat, sun]
+        min_rest_days: 1 # full days off between sessions
+        max_per_day: 1
+        preferred_time: morning # morning, afternoon, evening or any
+
+  - key: strength
+    label: Strength training
+    measure: sessions
+    period: week
+    target: 2
+    priority: 2
+    templates: [gym-strength]
+    spreading:
+      hint: Twice a week on weekdays, with at least two days in between
+      rules:
+        days: [mon, tue, wed, thu, fri]
+        min_rest_days: 2
+        max_per_day: 1
+        preferred_time: afternoon
+
+  - key: steps
+    label: Steps
+    measure: quantity
+    unit: steps
+    period: day
+    target: 8000
+    priority: 3
+    templates: [brisk-walk]
+    status: paused
+
+# Activity templates are the things the planner can schedule toward a goal.
+# A goal's templates are all approved alternatives for each other.
+templates:
+  - key: brisk-walk
+    label: Brisk walk
+    duration_minutes: 45
+    minimum_minutes: 30 # shortest length worth doing
+    split: false # true allows at most 2 chunks, each at least minimum_minutes
+    energy: normal # energy it needs: low, normal or high
+    windows:
+      - { start: "06:30", end: "19:00" }
+    location: Outdoors
+    instructions: Comfortable shoes. A pace where talking is easy but singing is not.
+
+  - key: easy-bike
+    label: Easy bike ride
+    duration_minutes: 50
+    minimum_minutes: 30
+    energy: normal
+    windows:
+      - { days: [sat, sun], start: "07:00", end: "17:00" }
+    location: Outdoors
+    prerequisites: [Bike tyres pumped]
+
+  - key: gym-strength
+    label: Strength session
+    duration_minutes: 60
+    minimum_minutes: 40
+    energy: high
+    windows:
+      - { days: [mon, tue, wed, thu, fri], start: "11:00", end: "19:00" }
+    location: Gym
+    prerequisites: [Gym bag packed]
+    instructions: Follow the current programme. Warm up for 10 minutes.
