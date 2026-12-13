@@ -42,6 +42,16 @@ export function weekdayOf(date: string): Weekday {
   return WEEKDAY_BY_UTC_DAY[new Date(`${date}T00:00:00Z`).getUTCDay()]!;
 }
 
+/** The local calendar date (YYYY-MM-DD) at `instant` in `timeZone`. */
+export function localDate(instant: number | Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(instant);
+}
+
 /** The instant when the wall clock in `timeZone` reads `time` on `date`. */
 export function zonedInstant(
   date: string,

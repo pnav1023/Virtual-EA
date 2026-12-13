@@ -1,6 +1,7 @@
 import type {
   ActivityTemplate,
   EnergyLevel,
+  Goal,
   Settings,
   SpreadingRules,
 } from "../../goals/index.js";
@@ -36,7 +37,13 @@ export type ActivityRequest = {
   preferredTime: SpreadingRules["preferredTime"];
 };
 
-export type ShortfallReason = "no_time" | "energy" | "avoided" | "no_window";
+export type ShortfallReason =
+  | "no_time"
+  | "energy"
+  | "avoided"
+  | "no_window"
+  /** No allowed day is left within the spreading rules. */
+  | "no_day";
 
 /** What didn't fit. It is reported, never made up later. */
 export type Shortfall = {
@@ -78,4 +85,35 @@ export type DayPlan = {
   /** Every block that overlaps the day, in time order. */
   blocks: PlanBlock[];
   shortfalls: Shortfall[];
+};
+
+export type WeekInput = {
+  /** The Monday the week starts on, YYYY-MM-DD in settings.timezone. */
+  weekStart: string;
+  /** Nothing that starts before now is added, moved or removed. */
+  now: Date;
+  settings: DayInput["settings"];
+  templates: ActivityTemplate[];
+  goals: Goal[];
+  busy?: Interval[];
+  /** Apply to the rest of the day that contains `now` only. */
+  energy?: EnergyLevel | null;
+  avoid?: string[];
+  /** The week's current revision, empty for its first plan. */
+  previous?: PlanBlock[];
+  /** The Sleep from the night before the first day planned, when it runs into it. */
+  carriedIn?: PlanBlock | null;
+  missed?: string[];
+};
+
+export type WeekShortfall = Shortfall & {
+  /** The day it was planned for, or null when no day could take it. */
+  date: string | null;
+  /** For session goals, how many sessions are missing. */
+  sessions: number | null;
+};
+
+export type WeekPlan = {
+  blocks: PlanBlock[];
+  shortfalls: WeekShortfall[];
 };

@@ -1,4 +1,4 @@
-import type { ActivityTemplate, Settings } from "../../goals/index.js";
+import type { ActivityTemplate, Goal, Settings } from "../../goals/index.js";
 import type {
   ActivityRequest,
   DayInput,
@@ -123,6 +123,67 @@ export const strength = request({
   templates: ["gym-strength", "home-strength"],
   minutes: null,
   preferredTime: "afternoon",
+});
+
+export function goal(
+  g: Pick<Goal, "key" | "label" | "measure" | "target" | "templates"> &
+    Partial<Goal>
+): Goal {
+  return {
+    unit: g.measure === "time" ? "minutes" : "sessions",
+    period: "week",
+    direction: "at_least",
+    averagedOver: null,
+    priority: 2,
+    status: "active",
+    spreading: null,
+    ...g,
+  };
+}
+
+/** 150 min a week, "never two days in a row, mornings if possible". */
+export const zoneTwoGoal = goal({
+  key: "zone-two",
+  label: "Zone 2 cardio",
+  measure: "time",
+  target: 150,
+  templates: ["brisk-walk", "easy-bike"],
+  spreading: {
+    hint: "Never two days in a row, mornings if possible",
+    rules: {
+      days: [...ALL_DAYS],
+      minRestDays: 1,
+      maxPerDay: 1,
+      preferredTime: "morning",
+    },
+  },
+});
+
+/** Twice a week on weekdays with two days between, afternoons. */
+export const strengthGoal = goal({
+  key: "strength",
+  label: "Strength training",
+  measure: "sessions",
+  target: 2,
+  templates: ["gym-strength", "home-strength"],
+  spreading: {
+    hint: "Twice a week on weekdays, with at least two days in between",
+    rules: {
+      days: ["mon", "tue", "wed", "thu", "fri"],
+      minRestDays: 2,
+      maxPerDay: 1,
+      preferredTime: "afternoon",
+    },
+  },
+});
+
+/** Three short sessions a week with no hint: the scheduler spreads them. */
+export const mobilityGoal = goal({
+  key: "mobility",
+  label: "Mobility",
+  measure: "sessions",
+  target: 3,
+  templates: ["home-strength"],
 });
 
 /** A local time in India (UTC+5:30, no daylight saving): "2026-12-14 07:15". */

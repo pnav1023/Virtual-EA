@@ -66,7 +66,7 @@ export interface ConfigItemVersionsTable {
   created_at: CreatedAt;
 }
 
-export type PlanKind = "day";
+export type PlanKind = "day" | "week";
 
 export interface PlansTable {
   id: Generated<number>;

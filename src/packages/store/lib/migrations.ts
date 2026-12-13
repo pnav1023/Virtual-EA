@@ -208,4 +208,19 @@ export const migrations: Record<string, Migration> = {
       await sql`drop function reject_revision_change`.execute(db);
     },
   },
+  "0004_week_plans": {
+    async up(db: Kysely<unknown>) {
+      await sql`alter table plans drop constraint plans_kind_check`.execute(db);
+      await sql`
+        alter table plans add constraint plans_kind_check
+        check (kind in ('day', 'week'))
+      `.execute(db);
+    },
+    async down(db: Kysely<unknown>) {
+      await sql`alter table plans drop constraint plans_kind_check`.execute(db);
+      await sql`
+        alter table plans add constraint plans_kind_check check (kind in ('day'))
+      `.execute(db);
+    },
+  },
 };

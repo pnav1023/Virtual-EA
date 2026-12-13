@@ -50,6 +50,12 @@ His own words on how a weekly **Target** is spread over the **Week**.
 **Spreading rules**:
 What the planner follows for a **Spreading hint**: allowed days, the rest days needed between sessions, the most sessions per day and a preferred time of day.
 
+**Session**:
+One placed piece of a weekly **Target**: one of a sessions goal, or one template-length piece of a time goal.
+
+**Daily cap**:
+The most **Sessions** of a **Goal** in one day: from its **Spreading rules**, or else its even share of the days left.
+
 **Shortfall**:
 The part of a **Target** that no longer fits. It is reported, never made up later.
 _Avoid_: failure, deficit, debt
@@ -89,7 +95,7 @@ A **Plan block** that has started. It is never moved, shortened or removed; what
 An **Elapsed** block that didn't happen. It is planned once more later the same day only if it fits; otherwise it is a **Shortfall**.
 
 **Week plan**:
-The schedule for one **Week**, made of a chain of **Revisions**.
+The schedule for one **Week**, made of a chain of **Revisions**. Revision 1 is made on Sunday night; once it exists, each **Day plan** of that week is read from it.
 _Avoid_: calendar (which only shows it)
 
 **Revision**:
