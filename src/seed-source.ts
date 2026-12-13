@@ -1,5 +1,10 @@
 import { readFileSync } from "node:fs";
 
+/** Whether SEED_YAML or SEED_YAML_BASE64 holds anything. */
+export function seedIsSet(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env.SEED_YAML?.trim() || env.SEED_YAML_BASE64?.trim());
+}
+
 /**
  * The seed text, from a file path ("-" for standard input) if one is given,
  * otherwise from SEED_YAML (raw) or SEED_YAML_BASE64.

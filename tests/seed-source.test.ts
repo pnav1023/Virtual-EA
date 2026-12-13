@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readSeedSource } from "../src/seed-source.js";
+import { readSeedSource, seedIsSet } from "../src/seed-source.js";
 
 const yaml = "settings:\n  timezone: America/New_York\n";
 const files: Record<string, string> = { "my-seed.yaml": yaml };
@@ -52,5 +52,18 @@ describe("finding the seed", () => {
     expect(() => readSeedSource(undefined, {}, readFile)).toThrow(
       /pass a file path, or set SEED_YAML or SEED_YAML_BASE64/
     );
+  });
+});
+
+describe("whether a seed is set", () => {
+  it.each([
+    [{}, false],
+    // An unset Railway shared variable reaches the service as an empty string.
+    [{ SEED_YAML: "" }, false],
+    [{ SEED_YAML: "  \n" }, false],
+    [{ SEED_YAML: yaml }, true],
+    [{ SEED_YAML_BASE64: "c2V0dGluZ3M6Cg==" }, true],
+  ])("%j is %s", (env, expected) => {
+    expect(seedIsSet(env)).toBe(expected);
   });
 });

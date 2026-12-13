@@ -6,7 +6,7 @@ Today it is a private Telegram bot that keeps your goals and settings, plans you
 
 ## Set up the bot and deploy (one time)
 
-You'll enter each secret only in Telegram and in Railway's dashboard. Never paste them into chat, issues or the repository.
+You'll enter each secret only in Telegram, Railway's dashboard and, for the Railway token, the GitHub and Cursor secret settings. Never paste them into chat, issues or the repository.
 
 ### 1. Create the bot with BotFather
 
@@ -69,42 +69,47 @@ and confirm. Railway creates the Postgres database and passes its `DATABASE_URL`
 - `web` runs `npm run migrate` before each deploy and only goes live once `/health` answers.
 - `nightly-ping` runs `npm run nightly-ping` on the cron schedule `*/15 * * * *` (every 15 minutes; Railway cron schedules are in UTC). You'll see the schedule under the service's **Settings > Cron Schedule**.
 
-Later pushes to `main` deploy both services once CI passes. That needs the Railway GitHub app to have access to this repository (GitHub **Settings > Applications > Railway > Configure**); without it, `railway config apply` still succeeds but no push ever deploys. If you grant access afterwards, run `railway config apply` again. Changes to `.railway/railway.ts` take effect only when you run `railway config apply` again, and the file wins over dashboard edits to the settings it declares.
+Later pushes to `main` deploy both services once CI passes. That needs the Railway GitHub app to have access to this repository (GitHub **Settings > Applications > Railway > Configure**); without it, `railway config apply` still succeeds but no push ever deploys. If you grant access afterwards, run `railway config apply` again. The file wins over dashboard edits to the settings it declares. After step 9, CI applies it on every push to `main`, so you only run `railway config apply` yourself this first time.
 
-### 7. Give the web service a public domain and register the webhook
+### 7. Give the web service a public domain
 
-1. Generate a Railway domain, then redeploy so the running service sees it as `RAILWAY_PUBLIC_DOMAIN`:
+Generate a Railway domain, then redeploy so the running service sees it as `RAILWAY_PUBLIC_DOMAIN`:
 
-   ```bash
-   railway domain --service web
-   railway redeploy --service web --yes
-   ```
+```bash
+railway domain --service web
+railway redeploy --service web --yes
+```
 
-   The first command prints the domain, for example `web-production-1234.up.railway.app`.
+The first command prints the domain, for example `web-production-1234.up.railway.app`.
 
-2. Once the redeploy is **Active** in the dashboard, open a shell inside the service (the first time, the CLI asks to register an SSH key):
+Each time the `web` service starts, it registers its webhook (`https://<domain>/telegram/webhook`, with the webhook secret) and the bot's command menu with Telegram. Repeating that changes nothing, so every deploy does it. Changing the bot token, the webhook secret or the domain redeploys the service, which registers again. `railway logs --service web` shows `registered the Telegram webhook and command menu`.
 
-   ```bash
-   railway ssh --service web
-   ```
+If Telegram was unreachable, the log says `Telegram bot registration failed` and the service keeps serving. Redeploy, or register by hand from a shell inside the service (the first time, the CLI asks to register an SSH key):
 
-   and run:
+```bash
+railway ssh --service web
+npm run telegram:set-webhook
+```
 
-   ```bash
-   npm run telegram:set-webhook
-   ```
-
-   It uses the token, secret and domain already set on the service, so you don't type any secret. It prints the registered URL, which should end in `/telegram/webhook`, and `"lastError": null`.
-
-Run it again if you change the bot token, the webhook secret or the domain.
+It prints the registered URL and `"lastError": null`.
 
 ### 8. Check it works
 
 - Send the bot `hello`. It replies `Echo: hello`.
 - Open `https://<your-domain>/health`. It shows `{"status":"ok"}`.
-- After 21:00 New York time the bot sends `Nightly ping: the assistant is running.` once. `railway cron list --service nightly-ping` shows recent runs. To change the time or timezone, edit `NIGHTLY_PING_TIME` (HH:MM, 24-hour) and `USER_TIMEZONE` (an IANA name such as `America/New_York`) in `.railway/railway.ts` and run `railway config apply`.
+- After 21:00 New York time the bot sends `Nightly ping: the assistant is running.` once. `railway cron list --service nightly-ping` shows recent runs. To change the time or timezone, edit `NIGHTLY_PING_TIME` (HH:MM, 24-hour) and `USER_TIMEZONE` (an IANA name such as `America/New_York`) in `.railway/railway.ts` and push to `main`; CI applies it (step 9).
 
 Messages from anyone else get no reply and aren't stored.
+
+### 9. Let CI and cloud agents run Railway without your computer
+
+One Railway project token lets GitHub Actions apply `.railway/railway.ts` on every push to `main`, and lets Cursor cloud agents run the Railway CLI (`railway logs`, `railway status`, `railway config plan`). A project token only reaches one environment of this project.
+
+1. Run `railway open`, then go to **Project Settings > Tokens**. Create a token named `ci-and-agents` for the `production` environment and copy it.
+2. In GitHub, open the repository's **Settings > Secrets and variables > Actions**, choose **New repository secret**, and add `RAILWAY_TOKEN` with the token.
+3. In the [Cursor dashboard](https://cursor.com/dashboard/cloud-agents), open the cloud agent **Secrets**, and add `RAILWAY_TOKEN` with the same token, scoped to this repository. Cloud agents can then run, for example, `npx -y @railway/cli logs --service web`. The CLI reads the token from the environment, so they don't need `railway login` or `railway link`.
+
+The `railway-config` job in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs after `check` on pushes to `main`, and is skipped while `RAILWAY_TOKEN` isn't set. Railway waits for every check on the commit before deploying, so the config is applied first. It runs `railway config apply --yes`, which refuses destructive changes (deleting a service or variable); such a run fails and holds the deploy until someone applies it by hand with `railway config apply --yes --confirm-destructive`, which a cloud agent can also do. To rotate the token, create a new one, update both secrets, then delete the old one.
 
 ## Configuration
 
@@ -125,19 +130,11 @@ This repository is public, so **don't commit your own seed**. `seed/*.yaml` othe
 
 1. Copy `seed/example.yaml` to `seed/mine.yaml` and edit it.
 2. Check it locally: `npm run build && npm run seed:check -- seed/mine.yaml`. Every problem is listed with where it is, for example `goals.zone-two.target: must be more than 0`.
-3. In the dashboard (`railway open`), go to **Project Settings > Shared Variables**, choose `production`, and add `SEED_YAML` with the file's contents pasted as-is. If newlines get mangled, add `SEED_YAML_BASE64` instead, with the output of `base64 < seed/mine.yaml | tr -d '\n'`, and change the reference in `.railway/railway.ts` to match. Deploy the staged change. The first time, also run `railway config apply` so the `web` service picks up the reference.
-4. Apply it from inside the running service, where `DATABASE_URL` and `TELEGRAM_ALLOWED_USER_ID` are already set:
-
-   ```bash
-   railway ssh --service web
-   npm run seed:apply
-   ```
-
-   It prints what changed, such as `goals updated: zone-two`, or `Nothing changed.` Avoid `railway run` here: it runs on your machine, where the database's private address isn't reachable.
-
+3. In the dashboard (`railway open`), go to **Project Settings > Shared Variables**, choose `production`, and add `SEED_YAML` with the file's contents pasted as-is. If newlines get mangled, add `SEED_YAML_BASE64` instead, with the output of `base64 < seed/mine.yaml | tr -d '\n'`, and change the reference in `.railway/railway.ts` to match. Deploy the staged change.
+4. The `web` service applies the seed before each deploy (`npm run pre-deploy` runs the migrations, then `npm run seed:apply-if-set`). The deploy log shows what changed, such as `goals updated: zone-two`, or `Nothing changed.`; with no seed set it says it skipped it. A seed that fails validation fails the deploy, the log lists every problem, and the previous deployment keeps serving.
 5. Send the bot `/goals` and `/settings` to see what it understood, and `/today` for today's plan.
 
-To change something later, update the variable, deploy, and run step 4 again. The seed describes everything: a changed goal, template or setting gets a new version (earlier periods keep the old one), and a goal or template you remove from the seed is archived, not deleted. Keys (`key: zone-two`) identify things across versions, so renaming a key archives the old one and creates a new one.
+To change something later, update the variable and deploy the staged change; the redeploy applies it. To apply by hand, run `npm run seed:apply` from `railway ssh --service web`. Avoid `railway run` for that: it runs on your machine, where the database's private address isn't reachable. The seed describes everything: a changed goal, template or setting gets a new version (earlier periods keep the old one), and a goal or template you remove from the seed is archived, not deleted. Keys (`key: zone-two`) identify things across versions, so renaming a key archives the old one and creates a new one.
 
 `seed:check` and `seed:apply` take a file path, `-` for standard input, or no argument to read `SEED_YAML` or `SEED_YAML_BASE64`.
 
@@ -145,7 +142,7 @@ To change something later, update the variable, deploy, and run step 4 again. Th
 
 `/today` shows the day hour by hour: last night's Sleep, meals, activities for daily goals that have activity templates, and tonight's Sleep, then the one thing to do next. The first `/today` of a day plans it from that moment and stores the plan as revision 1 (actor: assistant); later `/today` messages show the stored plan. Quantity goals such as steps or nutrition are tracked, not scheduled, and weekly goals aren't planned yet. The placement rules (when Sleep and meals go without fixed times, how activities are chosen and what happens when something doesn't fit) are in [ADR 0005](docs/adr/0005-greedy-day-scheduler.md).
 
-After deploying a version that adds a command, run `npm run telegram:set-webhook` again (step 7) to refresh the bot's command menu.
+The bot's command menu is refreshed on every deploy (step 7).
 
 ## Development
 
@@ -164,6 +161,7 @@ Set `DATABASE_URL` to point tests at another database. Code layout and import ru
 | `npm run dev`          | Runs the web service with reload (reads env) |
 | `npm run build`        | Compiles to `dist/`                          |
 | `npm run migrate`      | Applies database migrations                  |
+| `npm run pre-deploy`   | Migrates, then applies the seed if it is set |
 | `npm run nightly-ping` | Runs the nightly ping job once               |
 | `npm run seed:check`   | Validates a seed (no database needed)        |
 | `npm run seed:apply`   | Validates and applies a seed                 |
