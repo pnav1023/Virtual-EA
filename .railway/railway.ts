@@ -5,8 +5,9 @@
 // on the next apply. Railway does not read it during deploys; the
 // `railway-config` CI job applies it on every push to main, after `check`.
 //
-// The Telegram secrets and the seed are project shared variables, set in the dashboard
-// (Project Settings > Shared Variables). They never live in this repository.
+// The Telegram secrets, the seed, the Google OAuth client and the token
+// encryption key are project shared variables, set in the dashboard (Project
+// Settings > Shared Variables). They never live in this repository.
 import { defineRailway, github, postgres, project, service } from "railway/iac";
 
 export default defineRailway((ctx) => {
@@ -26,6 +27,13 @@ export default defineRailway((ctx) => {
     TELEGRAM_ALLOWED_USER_ID: ctx.shared.TELEGRAM_ALLOWED_USER_ID,
     USER_TIMEZONE: "America/New_York",
     NIGHTLY_PING_TIME: "21:00",
+    // Google Calendar stays off until all four are set.
+    GOOGLE_CLIENT_ID: ctx.shared.GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET: ctx.shared.GOOGLE_CLIENT_SECRET,
+    GOOGLE_REDIRECT_URI: ctx.shared.GOOGLE_REDIRECT_URI,
+    // 32 random bytes, base64. Seals OAuth tokens in the database; replacing
+    // it makes stored tokens unreadable, so every service must reconnect.
+    TOKEN_ENCRYPTION_KEY: ctx.shared.TOKEN_ENCRYPTION_KEY,
   };
 
   const web = service("web", {

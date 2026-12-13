@@ -5,6 +5,7 @@ export const BOT_COMMANDS = [
   { command: "week", description: "This week's plan, day by day" },
   { command: "goals", description: "Your goals and how they're spread" },
   { command: "settings", description: "Timezone, review time, minimums" },
+  { command: "calendar", description: "Connect Google Calendar, sync status" },
   { command: "help", description: "What the bot understands" },
 ];
 

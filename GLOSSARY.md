@@ -119,6 +119,22 @@ _Avoid_: goal edit
 **Actor**:
 Who made a change: the assistant, him by message, him by calendar edit, or him through the **Seed file**.
 
+## Calendar
+
+**Managed calendar**:
+The Google calendar the assistant created for itself, named "Virtual EA". It shows the latest **Week plans** and is the only calendar the assistant writes to.
+_Avoid_: primary calendar, his calendar
+
+**Calendar event**:
+The copy of one upcoming **Plan block** on the **Managed calendar**. Its id is derived from the block's id, and its text is only the label and the template's instructions.
+
+**Publishing**:
+Making the **Managed calendar** match the latest **Week plans**: adding, changing and removing upcoming **Calendar events**. **Elapsed** ones are never touched.
+_Avoid_: export
+
+**Sync status**:
+Where one **Calendar event** stands: synced, pending, retrying (with a retry time) or lapsed (it started before Google accepted the change).
+
 ## Days and evidence
 
 **Reflection**:

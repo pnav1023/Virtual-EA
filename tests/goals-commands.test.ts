@@ -180,6 +180,7 @@ describe("/help", () => {
         "/week: this week's plan, day by day",
         "/goals: your goals and how they're spread over the week",
         "/settings: timezone, review time, and sleep and meal minimums",
+        "/calendar: connect Google Calendar, or see how its sync is going",
         "",
         "Anything else is echoed back for now.",
       ].join("\n")

@@ -223,4 +223,74 @@ export const migrations: Record<string, Migration> = {
       `.execute(db);
     },
   },
+
+  "0006_google_calendar": {
+    async up(db: Kysely<unknown>) {
+      // Tokens are sealed by the encryption package before they get here.
+      await db.schema
+        .createTable("google_connections")
+        .addColumn("user_id", "bigint", (c) =>
+          c.primaryKey().references("users.id")
+        )
+        .addColumn("access_token", "text", (c) => c.notNull())
+        .addColumn("refresh_token", "text", (c) => c.notNull())
+        .addColumn("expires_at", "timestamptz", (c) => c.notNull())
+        .addColumn("scope", "text", (c) => c.notNull())
+        .addColumn("status", "text", (c) =>
+          c.notNull().check(sql`status in ('connected', 'needs_reconnect')`)
+        )
+        .addColumn("calendar_id", "text")
+        .addColumn("sync_notice_sent", "boolean", (c) =>
+          c.notNull().defaultTo(false)
+        )
+        .addColumn("connected_at", "timestamptz", (c) => c.notNull())
+        .addColumn("updated_at", "timestamptz", (c) => c.notNull())
+        .execute();
+
+      await db.schema
+        .createTable("google_oauth_states")
+        .addColumn("state", "text", (c) => c.primaryKey())
+        .addColumn("user_id", "bigint", (c) =>
+          c.notNull().references("users.id")
+        )
+        .addColumn("expires_at", "timestamptz", (c) => c.notNull())
+        .execute();
+
+      // One row per plan block ever published: what the managed calendar
+      // should hold (body; null means the event should not exist), what it
+      // last accepted (synced_hash) and the sync status.
+      await db.schema
+        .createTable("calendar_events")
+        .addColumn("id", "bigserial", (c) => c.primaryKey())
+        .addColumn("user_id", "bigint", (c) =>
+          c.notNull().references("users.id")
+        )
+        .addColumn("block_id", "text", (c) => c.notNull())
+        .addColumn("event_id", "text", (c) => c.notNull())
+        .addColumn("body", "jsonb")
+        .addColumn("body_hash", "text")
+        .addColumn("starts_at", "timestamptz")
+        .addColumn("synced_hash", "text")
+        .addColumn("synced_starts_at", "timestamptz")
+        .addColumn("state", "text", (c) =>
+          c
+            .notNull()
+            .check(sql`state in ('pending', 'synced', 'retrying', 'lapsed')`)
+        )
+        .addColumn("attempts", "integer", (c) => c.notNull().defaultTo(0))
+        .addColumn("next_attempt_at", "timestamptz")
+        .addColumn("last_error", "text")
+        .addColumn("updated_at", "timestamptz", (c) => c.notNull())
+        .addUniqueConstraint("calendar_events_user_block", [
+          "user_id",
+          "block_id",
+        ])
+        .execute();
+    },
+    async down(db: Kysely<unknown>) {
+      await db.schema.dropTable("calendar_events").execute();
+      await db.schema.dropTable("google_oauth_states").execute();
+      await db.schema.dropTable("google_connections").execute();
+    },
+  },
 };
