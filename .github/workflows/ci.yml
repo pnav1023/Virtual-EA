@@ -41,3 +41,35 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+
+  # Applies .railway/railway.ts after check passes on main. Railway waits for
+  # this commit's checks before deploying, so the config lands first, and a
+  # failed apply (including any destructive change, which `--yes` refuses
+  # without `--confirm-destructive`) holds the deploy.
+  railway-config:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    concurrency:
+      group: railway-config
+      cancel-in-progress: false
+    env:
+      # A project token for the production environment.
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+    steps:
+      - name: Skip without a Railway token
+        if: env.RAILWAY_TOKEN == ''
+        run: echo "::notice::RAILWAY_TOKEN is not set; skipping railway config apply."
+      - uses: actions/checkout@v4
+        if: env.RAILWAY_TOKEN != ''
+      - uses: actions/setup-node@v4
+        if: env.RAILWAY_TOKEN != ''
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        if: env.RAILWAY_TOKEN != ''
+        run: npm ci && npm install -g @railway/cli@5.81.1
+      - name: Apply Railway config
+        if: env.RAILWAY_TOKEN != ''
+        run: railway config apply --yes

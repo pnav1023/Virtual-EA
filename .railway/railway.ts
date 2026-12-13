@@ -2,8 +2,8 @@
 // Preview with `railway config plan`, apply with `railway config apply`.
 //
 // This file describes the whole project: a resource missing from it is deleted
-// on the next apply. Railway does not read it during deploys, so changes here
-// only take effect when someone runs `railway config apply`.
+// on the next apply. Railway does not read it during deploys; the
+// `railway-config` CI job applies it on every push to main, after `check`.
 //
 // The Telegram secrets and the seed are project shared variables, set in the dashboard
 // (Project Settings > Shared Variables). They never live in this repository.
@@ -31,13 +31,16 @@ export default defineRailway((ctx) => {
   const web = service("web", {
     source,
     build: "npm run build",
-    preDeploy: "npm run migrate",
+    // Migrates, then applies SEED_YAML if it is set. A seed that fails
+    // validation fails the deploy, and the previous deployment keeps serving.
+    preDeploy: "npm run pre-deploy",
+    // On start the service registers its webhook and command menu with Telegram.
     start: "npm start",
     healthcheck: "/health",
     env: {
       ...settings,
       TELEGRAM_WEBHOOK_SECRET: ctx.shared.TELEGRAM_WEBHOOK_SECRET,
-      // Read only by `npm run seed:apply`; see "Goals and settings" in the README.
+      // Applied before each deploy; see "Goals and settings" in the README.
       SEED_YAML: ctx.shared.SEED_YAML,
     },
   });
