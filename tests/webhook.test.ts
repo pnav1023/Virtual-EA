@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { listAuditEvents, listMessages } from "../src/packages/store/index.js";
+import {
+  listAuditEvents,
+  listMessages,
+} from "../src/packages/store/testing.js";
 import {
   ALLOWED_USER_ID,
   STRANGER_USER_ID,
@@ -114,6 +117,7 @@ describe("Telegram webhook", () => {
     const retried = await postUpdate(update);
 
     expect(failed.statusCode).toBe(500);
+    expect(failed.json()).toEqual({ ok: false });
     expect(retried.statusCode).toBe(200);
     expect(ctx.telegram.sent).toEqual([
       { chatId: ALLOWED_USER_ID, text: "Echo: flaky" },

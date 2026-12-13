@@ -37,22 +37,25 @@ export type Config = JobConfig & {
 };
 
 export function loadJobConfig(env: NodeJS.ProcessEnv = process.env): JobConfig {
-  const e = parseEnv(jobEnvSchema, env);
+  return toJobConfig(parseEnv(jobEnvSchema, env));
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const e = parseEnv(webEnvSchema, env);
+  return {
+    ...toJobConfig(e),
+    port: e.PORT,
+    telegramWebhookSecret: e.TELEGRAM_WEBHOOK_SECRET,
+  };
+}
+
+function toJobConfig(e: z.infer<typeof jobEnvSchema>): JobConfig {
   return {
     databaseUrl: e.DATABASE_URL,
     telegramBotToken: e.TELEGRAM_BOT_TOKEN,
     telegramAllowedUserId: e.TELEGRAM_ALLOWED_USER_ID,
     timezone: e.USER_TIMEZONE,
     nightlyPingTime: e.NIGHTLY_PING_TIME,
-  };
-}
-
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const e = parseEnv(webEnvSchema, env);
-  return {
-    ...loadJobConfig(env),
-    port: e.PORT,
-    telegramWebhookSecret: e.TELEGRAM_WEBHOOK_SECRET,
   };
 }
 

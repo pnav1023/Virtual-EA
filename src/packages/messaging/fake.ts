@@ -5,14 +5,14 @@ export type SentMessage = { chatId: number; text: string };
 /** An in-memory Telegram that records what the bot sent. */
 export function createFakeTelegram(): TelegramClient & {
   sent: SentMessage[];
-  failNextSend(error?: Error): void;
+  failNextSend(): void;
 } {
   const sent: SentMessage[] = [];
   let nextError: Error | null = null;
   return {
     sent,
-    failNextSend(error = new Error("Telegram unavailable")) {
-      nextError = error;
+    failNextSend() {
+      nextError = new Error("Telegram unavailable");
     },
     async sendMessage(chatId, text) {
       if (nextError) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runNightlyPing } from "../src/packages/jobs/index.js";
-import { listAuditEvents } from "../src/packages/store/index.js";
+import { listAuditEvents } from "../src/packages/store/testing.js";
 import { ALLOWED_USER_ID, testConfig, useHarness } from "./support/harness.js";
 
 const ctx = useHarness();

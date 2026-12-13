@@ -23,14 +23,13 @@ export type IncomingMessage = {
 };
 
 export type ParsedUpdate =
-  | { kind: "message"; message: IncomingMessage }
-  | { kind: "ignored"; updateId: number | null };
+  { kind: "message"; message: IncomingMessage } | { kind: "ignored" };
 
 export function parseUpdate(body: unknown): ParsedUpdate {
   const parsed = updateSchema.safeParse(body);
-  if (!parsed.success) return { kind: "ignored", updateId: null };
+  if (!parsed.success) return { kind: "ignored" };
   const { update_id, message } = parsed.data;
-  if (!message?.from) return { kind: "ignored", updateId: update_id };
+  if (!message?.from) return { kind: "ignored" };
   return {
     kind: "message",
     message: {

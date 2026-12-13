@@ -1,10 +1,9 @@
 import type { TelegramClient } from "../messaging/index.js";
 import {
-  appendAudit,
   claimJobRun,
   ensureUser,
   inTransaction,
-  saveMessage,
+  recordOutboundMessage,
   type Db,
 } from "../store/index.js";
 import { localDateTime } from "./lib/local-time.js";
@@ -44,17 +43,13 @@ export async function runNightlyPing(
     }
     // In a private chat the chat id equals the user's id.
     await deps.telegram.sendMessage(deps.telegramUserId, PING_TEXT);
-    await saveMessage(tx, {
+    await recordOutboundMessage(tx, {
       userId,
-      direction: "outbound",
       chatId: deps.telegramUserId,
       text: PING_TEXT,
-    });
-    await appendAudit(tx, {
-      userId,
       actor: "system",
-      action: "message_sent",
-      details: { kind: "nightly_ping", localDate: local.date },
+      kind: "nightly_ping",
+      details: { localDate: local.date },
     });
     return "sent";
   });

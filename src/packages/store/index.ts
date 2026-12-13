@@ -145,54 +145,24 @@ export async function appendAudit(
     .execute();
 }
 
-export type StoredMessage = {
-  direction: MessageDirection;
-  text: string | null;
-  telegramUpdateId: number | null;
-};
-
-export async function listMessages(
-  db: Tx,
-  telegramUserId: number
-): Promise<StoredMessage[]> {
-  const rows = await db
-    .selectFrom("messages")
-    .innerJoin("users", "users.id", "messages.user_id")
-    .where("users.telegram_user_id", "=", telegramUserId)
-    .orderBy("messages.id")
-    .select([
-      "messages.direction",
-      "messages.text",
-      "messages.telegram_update_id",
-    ])
-    .execute();
-  return rows.map((r) => ({
-    direction: r.direction,
-    text: r.text,
-    telegramUpdateId: r.telegram_update_id,
-  }));
-}
-
-export type StoredAuditEvent = {
-  actor: Actor;
-  action: string;
-  details: Record<string, unknown>;
-};
-
-export async function listAuditEvents(
-  db: Tx,
-  telegramUserId: number
-): Promise<StoredAuditEvent[]> {
-  const rows = await db
-    .selectFrom("audit_events")
-    .innerJoin("users", "users.id", "audit_events.user_id")
-    .where("users.telegram_user_id", "=", telegramUserId)
-    .orderBy("audit_events.id")
-    .select([
-      "audit_events.actor",
-      "audit_events.action",
-      "audit_events.details",
-    ])
-    .execute();
-  return rows;
+/** Records a message the bot sent, with its audit row. */
+export async function recordOutboundMessage(
+  tx: Tx,
+  message: {
+    userId: number;
+    chatId: number;
+    text: string;
+    actor: Actor;
+    kind: string;
+    telegramUpdateId?: number;
+    details?: Record<string, unknown>;
+  }
+): Promise<void> {
+  await saveMessage(tx, { ...message, direction: "outbound" });
+  await appendAudit(tx, {
+    userId: message.userId,
+    actor: message.actor,
+    action: "message_sent",
+    details: { ...message.details, kind: message.kind },
+  });
 }

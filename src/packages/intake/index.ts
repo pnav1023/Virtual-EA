@@ -4,6 +4,7 @@ import {
   claimTelegramUpdate,
   ensureUser,
   inTransaction,
+  recordOutboundMessage,
   saveMessage,
   type Db,
 } from "../store/index.js";
@@ -59,18 +60,14 @@ export async function handleTelegramUpdate(
     const reply = msg.text === null ? NON_TEXT_REPLY : `Echo: ${msg.text}`;
     await deps.telegram.sendMessage(msg.chatId, reply);
 
-    await saveMessage(tx, {
+    await recordOutboundMessage(tx, {
       userId,
-      direction: "outbound",
       chatId: msg.chatId,
       text: reply,
-      telegramUpdateId: msg.updateId,
-    });
-    await appendAudit(tx, {
-      userId,
       actor: "assistant",
-      action: "message_sent",
-      details: { updateId: msg.updateId, kind: "echo" },
+      kind: "echo",
+      telegramUpdateId: msg.updateId,
+      details: { updateId: msg.updateId },
     });
     return "replied";
   });

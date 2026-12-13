@@ -1,11 +1,11 @@
 const API_BASE = "https://api.telegram.org";
 
-export function createTelegramApi(botToken: string, fetchImpl = fetch) {
+export function createTelegramApi(botToken: string) {
   async function call<T = unknown>(
     method: string,
     body: Record<string, unknown>
   ): Promise<T> {
-    const res = await fetchImpl(`${API_BASE}/bot${botToken}/${method}`, {
+    const res = await fetch(`${API_BASE}/bot${botToken}/${method}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -34,7 +34,6 @@ export function createTelegramApi(botToken: string, fetchImpl = fetch) {
         url,
         secret_token: secretToken,
         allowed_updates: ["message"],
-        drop_pending_updates: true,
       });
     },
     getWebhookInfo() {
