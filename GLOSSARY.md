@@ -34,6 +34,13 @@ _Avoid_: metric (when meaning the counting rule)
 **Target**:
 The amount of a **Goal** wanted in one period.
 
+**Limit**:
+A **Target** that must not be exceeded, such as at most 1,750 kcal a day.
+_Avoid_: cap, maximum goal
+
+**Weekly average**:
+A daily **Target** met on average over the **Week** rather than every day.
+
 **Paused**:
 A **Goal** that is kept but not planned for until he resumes it.
 

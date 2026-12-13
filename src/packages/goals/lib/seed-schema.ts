@@ -69,22 +69,42 @@ const sleepSchema = z
   .transform(toProtectedBlock);
 
 const mealSchema = z
-  .strictObject({ key, label, ...protectedBlockFields })
+  .strictObject({
+    key,
+    label,
+    ...protectedBlockFields,
+    window: windowSchema.optional(),
+  })
   .superRefine((m, ctx) => {
     checkMinimum(m, ctx);
-    checkSameDayWindow(
-      m.window,
-      m.duration_minutes,
-      "duration_minutes",
-      ["window"],
-      ctx
-    );
+    if (m.window) {
+      checkSameDayWindow(
+        m.window,
+        m.duration_minutes,
+        "duration_minutes",
+        ["window"],
+        ctx
+      );
+    }
   })
   .transform((m): Meal => ({
     key: m.key,
     label: m.label,
-    ...toProtectedBlock(m),
+    window: m.window ?? null,
+    durationMinutes: m.duration_minutes,
+    minimumMinutes: m.minimum_minutes,
   }));
+
+const DEFAULT_MEALS = [
+  {
+    key: "breakfast",
+    label: "Breakfast",
+    duration_minutes: 30,
+    minimum_minutes: 15,
+  },
+  { key: "lunch", label: "Lunch", duration_minutes: 45, minimum_minutes: 30 },
+  { key: "dinner", label: "Dinner", duration_minutes: 45, minimum_minutes: 30 },
+];
 
 const settingsSchema = z
   .strictObject({
@@ -97,7 +117,8 @@ const settingsSchema = z
       .min(0, { error: "can't be negative" })
       .default(10),
     sleep: sleepSchema,
-    meals: z.array(mealSchema).default([]),
+    // Omitted meals mean the usual three; `meals: []` means none.
+    meals: z.array(mealSchema).prefault(DEFAULT_MEALS),
   })
   .transform((s): Settings => ({
     timezone: s.timezone,
@@ -136,6 +157,8 @@ const goalSchema = z
     measure: z.enum(["time", "sessions", "quantity"]),
     unit: z.string().trim().min(1, { error: "can't be empty" }).optional(),
     period: z.enum(["day", "week"]),
+    direction: z.enum(["at_least", "at_most"]).default("at_least"),
+    averaged_over: z.literal("week", { error: "must be week" }).optional(),
     target: z.number().positive({ error: "must be more than 0" }),
     priority: z
       .number()
@@ -165,6 +188,20 @@ const goalSchema = z
         code: "custom",
         path: ["target"],
         message: "must be a whole number of sessions",
+      });
+    }
+    if (g.averaged_over && g.period !== "day") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["averaged_over"],
+        message: "only daily goals can be averaged over a week",
+      });
+    }
+    if (g.spreading && g.direction !== "at_least") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["spreading"],
+        message: "only at_least goals can be spread",
       });
     }
     if (g.spreading && g.period !== "week") {
@@ -204,6 +241,8 @@ const goalSchema = z
           ? "sessions"
           : (g.unit ?? ""),
     period: g.period,
+    direction: g.direction,
+    averagedOver: g.averaged_over ?? null,
     target: g.target,
     priority: g.priority,
     status: g.status,

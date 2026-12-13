@@ -148,6 +148,91 @@ describe("parsing a seed file", () => {
     });
   });
 
+  it("accepts limits and weekly-average daily targets, such as nutrition", () => {
+    const seed = minimalSeed();
+    const result = parseSeed(
+      stringify({
+        ...seed,
+        goals: [
+          ...seed.goals,
+          {
+            key: "protein",
+            label: "Protein",
+            measure: "quantity",
+            unit: "g",
+            period: "day",
+            averaged_over: "week",
+            target: 150,
+            priority: 2,
+          },
+          {
+            key: "calories",
+            label: "Calories",
+            measure: "quantity",
+            unit: "kcal",
+            period: "day",
+            direction: "at_most",
+            target: 1750,
+            priority: 2,
+          },
+        ],
+      })
+    );
+
+    expect(result.ok && result.config.goals.slice(1)).toEqual([
+      expect.objectContaining({
+        key: "protein",
+        direction: "at_least",
+        averagedOver: "week",
+      }),
+      expect.objectContaining({
+        key: "calories",
+        direction: "at_most",
+        averagedOver: null,
+      }),
+    ]);
+  });
+
+  it("lets the planner place meals that have no window", () => {
+    const seed = minimalSeed();
+    const { window: _omit, ...lunch } = seed.settings.meals[0]!;
+    const result = parseSeed(
+      stringify({ ...seed, settings: { ...seed.settings, meals: [lunch] } })
+    );
+
+    expect(result.ok && result.config.settings.meals[0]?.window).toBeNull();
+  });
+
+  it("plans breakfast, lunch and dinner with default minimums when meals are left out", () => {
+    const seed = minimalSeed();
+    const { meals: _omit, ...settings } = seed.settings;
+    const result = parseSeed(stringify({ ...seed, settings }));
+
+    expect(result.ok && result.config.settings.meals).toEqual([
+      {
+        key: "breakfast",
+        label: "Breakfast",
+        window: null,
+        durationMinutes: 30,
+        minimumMinutes: 15,
+      },
+      {
+        key: "lunch",
+        label: "Lunch",
+        window: null,
+        durationMinutes: 45,
+        minimumMinutes: 30,
+      },
+      {
+        key: "dinner",
+        label: "Dinner",
+        window: null,
+        durationMinutes: 45,
+        minimumMinutes: 30,
+      },
+    ]);
+  });
+
   it("reports YAML syntax errors with their line", () => {
     const result = parseSeed("settings:\n  timezone: [unclosed\n");
 
@@ -261,6 +346,20 @@ describe("parsing a seed file", () => {
           spreading: { rules: { min_rest_days: 1, max_per_day: 2 } },
         }),
       "goals.zone-two.spreading.rules.max_per_day: must be 1 when min_rest_days is set",
+    ],
+    [
+      "a weekly goal averaged over a week",
+      (s) => Object.assign(s.goals[0]!, { averaged_over: "week" }),
+      "goals.zone-two.averaged_over: only daily goals can be averaged over a week",
+    ],
+    [
+      "spreading on a limit",
+      (s) =>
+        Object.assign(s.goals[0]!, {
+          direction: "at_most",
+          spreading: { rules: {} },
+        }),
+      "goals.zone-two.spreading: only at_least goals can be spread",
     ],
     [
       "a negative target",

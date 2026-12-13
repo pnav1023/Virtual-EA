@@ -24,7 +24,12 @@ export type ProtectedBlock = {
   minimumMinutes: number;
 };
 
-export type Meal = ProtectedBlock & { key: string; label: string };
+/** A meal with no window is placed by the planner. */
+export type Meal = Omit<ProtectedBlock, "window"> & {
+  key: string;
+  label: string;
+  window: TimeWindow | null;
+};
 
 export type Settings = {
   timezone: string;
@@ -57,6 +62,10 @@ export type Goal = {
   measure: Measure;
   unit: string;
   period: "day" | "week";
+  /** at_most makes the target a limit, never to be exceeded. */
+  direction: "at_least" | "at_most";
+  /** "week": a daily target met on average over the week, not every day. */
+  averagedOver: "week" | null;
   target: number;
   /** 1 is the highest. */
   priority: number;

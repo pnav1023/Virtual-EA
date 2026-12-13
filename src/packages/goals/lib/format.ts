@@ -2,6 +2,7 @@ import {
   WEEKDAYS,
   type CurrentGoalConfig,
   type Goal,
+  type Meal,
   type ProtectedBlock,
   type SpreadingRules,
 } from "./types.js";
@@ -72,7 +73,9 @@ function describeTarget(goal: Goal): string {
           ? "session"
           : "sessions"
         : goal.unit;
-  return `${amount} ${unit} a ${goal.period}`;
+  const limit = goal.direction === "at_most" ? "at most " : "";
+  const average = goal.averagedOver ? ", averaged over the week" : "";
+  return `${limit}${amount} ${unit} a ${goal.period}${average}`;
 }
 
 const PREFERRED_TIME = {
@@ -98,9 +101,11 @@ function describeRules(rules: SpreadingRules): string {
   return parts.join("; ");
 }
 
-function describeProtected(block: ProtectedBlock): string {
-  const { start, end } = block.window;
-  return `between ${start} and ${end}, ${duration(block.durationMinutes)} planned, never under ${duration(block.minimumMinutes)}`;
+function describeProtected(block: ProtectedBlock | Meal): string {
+  const where = block.window
+    ? `between ${block.window.start} and ${block.window.end}`
+    : "placed by the planner";
+  return `${where}, ${duration(block.durationMinutes)} planned, never under ${duration(block.minimumMinutes)}`;
 }
 
 function duration(minutes: number): string {

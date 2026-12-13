@@ -23,6 +23,9 @@ settings:
     window: { start: "22:30", end: "08:00" }
     duration_minutes: 480
     minimum_minutes: 420
+  # Leave out window to let the planner place a meal. Leave out meals
+  # entirely for breakfast (30 min, never under 15), lunch and dinner (45 min,
+  # never under 30) placed by the planner.
   meals:
     - key: breakfast
       label: Breakfast
@@ -45,6 +48,9 @@ settings:
 #   sessions  a count of sessions; "did it" credits one session
 #   quantity  anything else (set unit, e.g. steps); needs a reported number
 # period is day or week (Monday to Sunday). priority 1 is the highest.
+# direction is at_least (the default) or at_most, which makes the target a
+# limit, e.g. at most 1750 kcal a day. averaged_over: week lets a daily
+# target be met on average over the week instead of every day.
 # status is active or paused; delete a goal from the file to archive it.
 goals:
   - key: sleep

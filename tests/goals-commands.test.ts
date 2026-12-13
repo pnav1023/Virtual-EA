@@ -81,6 +81,64 @@ describe("/goals", () => {
   });
 });
 
+it("describes limits, weekly averages and meals without windows", async () => {
+  const seed = parseSeed(
+    readFileSync(new URL("../seed/example.yaml", import.meta.url), "utf8")
+  );
+  if (!seed.ok) throw new Error(seed.errors.join("\n"));
+  const { settings } = seed.config;
+  await applySeed(ctx.db, ALLOWED_USER_ID, {
+    settings: {
+      ...settings,
+      meals: [{ ...settings.meals[0]!, window: null }],
+    },
+    templates: [],
+    goals: [
+      {
+        key: "protein",
+        label: "Protein",
+        measure: "quantity",
+        unit: "g",
+        period: "day",
+        direction: "at_least",
+        averagedOver: "week",
+        target: 150,
+        priority: 1,
+        status: "active",
+        templates: [],
+        spreading: null,
+      },
+      {
+        key: "calories",
+        label: "Calories",
+        measure: "quantity",
+        unit: "kcal",
+        period: "day",
+        direction: "at_most",
+        averagedOver: null,
+        target: 1750,
+        priority: 1,
+        status: "active",
+        templates: [],
+        spreading: null,
+      },
+    ],
+  });
+
+  expect(await send("/goals")).toBe(
+    [
+      "Your goals",
+      "",
+      "1. Protein: 150 g a day, averaged over the week (priority 1)",
+      "",
+      "2. Calories: at most 1,750 kcal a day (priority 1)",
+    ].join("\n")
+  );
+  expect(await send("/settings")).toContain(
+    "Breakfast: placed by the planner, 30 min planned, never under 15 min"
+  );
+});
+
 describe("/settings", () => {
   it("shows the timezone, week, review time and protected minimums", async () => {
     await applyExampleSeed();
